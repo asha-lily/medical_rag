@@ -48,7 +48,7 @@ from rag_pipeline.vector_store import (
     vector_store_exists,
 )
 
-logging.basicConfig(level=logging.INFO, format="%(message)s")
+logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 log = logging.getLogger(__name__)
 
 # Retrieval is scored on the chunks the generator sees, so the largest k is
@@ -194,6 +194,11 @@ def score_ragas(run: dict) -> pd.DataFrame:
     records = [
         rec for rec in run["records"] if rec["answerable"] and not rec["refusal"]
     ]
+    if not records:
+        raise ValueError(
+            "There are no answerable, non-refused questions to score with RAGAS."
+        )
+
     samples = [
         {
             "question": rec["question"],
