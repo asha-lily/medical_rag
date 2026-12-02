@@ -204,6 +204,8 @@ I think this method is the correct choice for the MVP phase where I'm working wi
 
 **Implemented.** `run_evaluation --collect-only` saves the run with `"refusal": null` on every record. I label each one by hand, then `--from-run <label>` validates the labels (each must be `true` or `false`), computes the three refusal rates (printed as counts, e.g. `2/3 (67%)`), and sends only answerable, answered samples to RAGAS. One consequence: the number of samples RAGAS scores now depends on the model's behaviour. If a change makes the model refuse more of the hard answerable questions, faithfulness could go *up* while the system gets worse, so RAGAS means should always be read next to the false refusal rate.
 
+Removing refusals doesn't stop answer relevancy from scoring 0 for being non-committal. The judge decides for itself whether an answer is "evasive, vague, or ambiguous", so an answer I've labelled as answered can still be flagged if it hedges. In the baseline, Q013 ("Can I drive after taking motion sickness medication?") gave a faithful answer (faithfulness 1.0) with a caveat that the leaflet doesn't say when it's safe to drive again, and it scored an answer relevancy of exactly 0. Without the non-committal flag, the score is a mean cosine similarity, which BGE embeddings practically never put at exactly 0. So `score_ragas` treats an exact 0 as "judged non-committal" and saves it in a `judged_noncommittal` column. The report shows answer relevancy with and without these answers, plus how many there were, so they can't silently pull down the mean.
+
 I also considered automatically checking whether "I don't have enough information to answer that" appears in the answer, however I've seen refusals that use slightly different wording.
 
 #### Option 2
@@ -265,7 +267,7 @@ A different sample scores 0.5 for faithfulness:
 
 I think the main difference between the ground truth label and generated answer is that the generated answer says "it's recommended that you stop taking it", which the document doesn't say explicitly, but I think that it's implied from. I'm not sure that this difference warrants a score of only 0.5.
 
-If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs.
+If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs. I'll explore judge alignment in `llm_judge_alignment.md`.
 
 
 ### Ideas for pipeline improvements

@@ -182,6 +182,16 @@ def _format_rate(numerator: int, denominator: int) -> str:
     return f"{numerator}/{denominator} ({numerator / denominator:.0%})"
 
 
+def _summarise_noncommittal(ragas: pd.DataFrame) -> tuple[list[str], pd.Series]:
+    """Split answer relevancy into judged-non-committal ids and the other scores.
+
+    Returns the ids scored 0 for being non-committal, and the answer relevancy
+    scores of the rest (NaNs included, so .count() and .mean() skip them).
+    """
+    flagged = ragas["judged_noncommittal"]
+    return ragas.loc[flagged, "id"].tolist(), ragas.loc[~flagged, "answer_relevancy"]
+
+
 def score_ragas(run: dict) -> pd.DataFrame:
     """RAGAS metrics for questions that are answerable and were answered.
 
@@ -227,6 +237,8 @@ def score_ragas(run: dict) -> pd.DataFrame:
                 len(df),
                 ", ".join(missing),
             )
+
+    df["judged_noncommittal"] = df["answer_relevancy"] == 0
     return df
 
 
@@ -278,7 +290,13 @@ def run_all_evaluation(
     print(f"\n=== RAGAS metrics ({len(ragas)} answerable, answered questions) ===")
     for metric in RAGAS_METRICS:
         print(f"{metric:<18} {ragas[metric].mean():.2f}  (n={ragas[metric].count()})")
-    print(ragas[["faithfulness", "answer_relevancy"]].mean().round(2).to_string())
+
+    noncommittal, committal = _summarise_noncommittal(ragas)
+    n_scored = ragas["answer_relevancy"].count()
+    print(f"  excl. non-committal {committal.mean():.2f}  (n={committal.count()})")
+    print(f"Judged non-committal: {_format_rate(len(noncommittal), n_scored)}")
+    if noncommittal:
+        print(f"Non-committal: {', '.join(noncommittal)}")
     print(f"Per-question results saved to {ragas_results_path}")
 
 
