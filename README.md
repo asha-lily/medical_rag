@@ -150,7 +150,7 @@ Note that for such a small dataset, these results don't tell us much about syste
 
 ![Recall@k graph for the baseline run](results/visualisations/baseline/recall_at_k_graph.png)
 
-Recall only increases by 0.02 upon increased k from 3 to 5. This tells us that the relevant evidence that wasn't being retrieved when k=3 isn't even in the top 5 chunks. As hypothesised earlier, the problem could be that by taking whole sections as chunks, small pieces information (e.g a bullet point in a list of bullet points) get lost when the whole section is embedded.
+Recall only increases by 0.02 upon increasing k from 3 to 5. This tells us that the relevant evidence that wasn't being retrieved when k=3 isn't even in the top 5 chunks. As hypothesised earlier, the problem could be that by taking whole sections as chunks, small pieces of information (e.g a bullet point in a list of bullet points) get lost when the whole section is embedded.
 
 MRR at k=5 is ~0.5 for the current 13 samples. For 2 samples, there are no relevant chunks in the top 5 but for 3 samples all relevant chunks are in the top 5.
 

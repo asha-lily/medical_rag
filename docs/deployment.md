@@ -253,8 +253,3 @@ The main steps for testing an API are:
 
 - Add streamlit UI?
 
-
-## Questions
-
-how to use hosted langfuse: I've signed up and got my API keys -- where do they go?
-
