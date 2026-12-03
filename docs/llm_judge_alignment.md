@@ -6,20 +6,15 @@ Let's first recap what happens before we reach the LLM judge:
 - The question is embedded, and we retrieve the top k most similar document chunks
 - The generator LLM receives a prompt and the retrieved chunks (we refer to these as the context)
 - The LLM judge receives the answer produced by the generator LLM, along with the context it received
-- The LLM judge calculates faithfulness and answer relevancy, as outlined below
+- The LLM judge calculates faithfulness as outlined below
+
+Note: Some notes may mention answer relevancy, but I decided to drop this. See ADR 004.
 
 ### Faithfulness
 
 - the LLM judge splits the answer into short statements
 - the LLM judge marks each statement with a 1 (supported by the context) or a 0 (not supported)
 - the score is the fraction marked with a 1
-
-### Answer relevancy
-
-- the judge writes 3 questions that the answer could be replying to
-- we embed the questions and calculate the cosine similarity between each of them and the real question; this is the score
-- if the judge flags the answer as non-committal (evasive or vague), the score is set to 0
-
 
 ## How I plan to measure LLM-judge alignment with human labels
 
@@ -33,3 +28,73 @@ Therefore, I've decided that for each sample I'll assign a faithfulness level fr
 - major unsupported / contradictory claim
 
 The judge's faithfulness score is between 0 and 1, so I can't compare it directly to my rating, but I could see if the scores between 0-0.33 roughly align with my lowst category, 0.33-0.66 with my middle category, and so on. Another way to calculate the correlation between my labels and the judge's is to calculate the Spearman correlation.
+
+## Tasks
+
+### 1. Writing a rubric
+
+If I'm going to be manually labelling answers with a `supported` rating, I need to first write some guidelines so that my ratings stay consistent over time. If someone else were reading this, a rubric also helps explain what the ratings actually mean.
+
+I'll define each level, and provide at least one example to provide context.
+
+#### Rubric for rating faithfulness
+
+- fully supported
+- minor unsupported detail
+- major unsupported / contradictory claim
+
+### 2. Build the alignment dataset
+
+As noted in ADR 005, I will start with the dev set and adapt it to meet the following criteria:
+
+- coverage of all 3 levels; for example, to make a supported answer minor / major unsupported:
+    - minor: add harmless generic advice
+    - major: change a dose, add an interaction the leaflet doesn't mention, or contradict a warning
+- all questions should be answerable & answered (so that we can calculate faithfulness)
+
+Ideally, to check for consistency, I'd repeat the manual labelling a week after my first labelling session, and see if I give the same ratings.
+
+### 3. Write a module to score the dataset with a specific judge
+
+Currently, `run_evaluation.py` scores a pipeline run with the judge set in `config.py`. I need the judge to score my fixed, labelled dataset, and I need to record it's reasoning so that I can investigate disagreements between my scores and the judge's. Therefore I'll add a new module `rag_pipeline/run_judge_alignment.py` to do this.
+
+### 4. Measure alignment between the human and LLM judge scores
+
+1. Plot: the judge's scores grouped by my rating. Good alignment looks like fully supported near 1, minor a bit lower, and major low.
+2. Spearman correlation: map my ratings to fully = 3, minor = 2, major = 1, and use pandas .corr(method="spearman"). This checks whether the judge ranks answers the way I do.
+3. Disagreement list: samples where the score and my rating clearly conflict, e.g. "major" scored ≥ 0.67, or "fully supported" scored < 0.67. Show each one with the judge's statements and reasons so I can read why. The score bands I noted earlier (0–0.33, 0.33–0.66, 0.66–1) can also go in a simple count table.
+
+### 5. Compare judges
+
+Once I've run `rag_pipeline/run_judge_alignment.py` with one LLM judge and measured alignment, I'll repeat with a different LLM.
+
+Here are some ideas from Claude, which I'll revisit when I reach this stage:
+
+- The current judge wasn't chosen for quality. You picked qwen3:8b because gpt-oss:20b ran out of memory (ADR 001). It's likely the weaker judge, and running it with reasoning off may make it less careful.
+
+- Comparing is cheap once tasks 1–5 are done. Your ratings are reused for every judge, as ADR 003 intended, so each extra judge only costs a scoring run.
+
+- Some disagreement may be noise. Rerunning a judge shows how much of its disagreement is randomness rather than judgement.
+
+- The choice affects every future faithfulness score, so it belongs in an ADR.
+
+- Run task 3 for each candidate judge, then task 5 against the same ratings. Candidates:
+
+    - qwen3:8b with reasoning off (current)
+    - qwen3:8b with reasoning on
+    - gpt-oss:20b with 1 worker and a smaller context, if it fits in memory (ADR 001)
+    - optionally, a hosted model as a best-case reference
+
+- None should be from the Llama family.
+
+- Compare: Spearman, the number of serious disagreements, NaN or failed scores, and run time.
+
+- Rerunning the chosen judge once on the same dataset shows how stable its scores are.
+
+- Record the choice as ADR 007.
+
+### 6. Take a closer look at the best judge
+
+Look at where the judge disagrees with my ratings, and try to understand why.
+
+TO DO: outline what changes I could make in response to what the judge gets wrong.
