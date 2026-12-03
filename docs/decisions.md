@@ -35,7 +35,7 @@ I will use `qwen3:8b` as the RAGAS judge, with reasoning off, a 9000-token conte
 ### ADR 002: Flag answers judged non-committal by their exact-0 answer relevancy
 
 **Date:** 2026-12-02  
-**Status:** Accepted
+**Status:** Superseded by ADR 004
 
 **Context**
 In RAGAS 0.4.3, AnswerRelevancy asks the judge to generate a question from the answer and to say whether the answer is non-committal ("evasive, vague, or ambiguous"). It does this `strictness` times (default 3). The score is the mean cosine similarity between the generated questions and the real question, multiplied by 0 if every generation calls the answer non-committal. I already leave refusals out of RAGAS, but the judge makes its own non-committal call, so an answer I've labelled as answered can still score 0 if it hedges. This happened in the baseline: Q013 got a faithful answer that noted what the leaflet doesn't say, and it scored 0. That 0 isn't a NaN, so nothing warned me, and it quietly pulled down the mean.
@@ -92,3 +92,75 @@ I'll compare ratings with the judge's score in two ways:
 - Positive: ratings are reusable across judges, and labelling one answer is quicker than labelling all its statements.
 - Negative: the results only show how well the judge matches my judgement, and I'm not a medical expert. The line between minor and major is a judgement call. The ratings don't show whether low agreement comes from how the judge splits answers or from its verdicts, except where I label statements. Each level needs at least 10–15 answers, so I'll need deliberately damaged answers for the "major" level, and these may be easier to catch than real failures.
 - Revisit if: many disagreements turn out to come from how the judge splits answers (consider labelling statements for every answer), a domain expert becomes available to label, or I change the faithfulness metric or upgrade RAGAS.
+
+
+### ADR 004: Drop the answer relevancy metric
+
+**Date:** 2026-12-03  
+**Status:** Accepted
+
+**Context**
+To ensure the system is as safe as possible, the most important features of the generated answers are:
+- they should be grounded in the leaflet
+- when the leaflet doesn't answer the question, they should say so (i.e refusal)
+- they should include all the important information, especially safety information
+RAGAS answer relevancy (see ADR 002 for how it's calculated) turned out to be a poor fit while I was planning how to check it against human labels:
+- Its non-committal check sees only the answer, not the question. An honest "the leaflet doesn't say when you can drive again" can look evasive and score 0, as Q013 did in initial testing. This penalises the behaviour the project is trying to encourage.
+- It doesn't measure completeness. An answer that lists 1 of 5 serious side effects can be on-topic and score well. For PILs, missing information is a bigger risk than an off-topic answer, and none of my current metrics measure it.
+- Apart from the non-committal 0s, its scores bunch together (0.83–0.97 in the baseline), so it barely separates good answers from mediocre ones.
+
+**Options considered**
+1. Keep answer relevancy and check it against human labels (a non-committal label and a 3-level relevance rating). This keeps an established metric, but it's a lot of labelling for a metric that doesn't measure what I care about most.
+2. Drop it and add answer recall of evidence facts. Each answerable question in the ground truth set already lists its evidence: the facts a complete answer needs. For each fact, a local LLM judge could decide whether the answer states it, and answer recall is the fraction of facts covered. Yes/no verdicts per fact are also easy to check by hand. I would need to configure this local LLM judge myself and write a prompt; for faithfulness this is all handled by RAGAS.
+3. Use a RAGAS reference-based metric that compares the answer with `reference_answer`, such as factual correctness. This is off the shelf, but it splits both texts into claims, which is harder to check by hand, and it doesn't use the evidence items.
+
+**Evidence**
+Baseline answer relevancy for the 5 answerable, answered questions: 0.911, 0.968, 0.933, 0.826 and 0.0. Q013 scored 0 as judged non-committal, with faithfulness 1.0, although I'd say it answered the question.
+
+**Decision**
+I will use option 2, in two steps.
+- Now: remove AnswerRelevancy from the RAGAS evaluation, along with the `judged_noncommittal` column and the report lines that ADR 002 added. RAGAS now scores faithfulness only.
+- Later, after checking faithfulness against my labels (ADR 003): add answer recall, using the same local judge as RAGAS. The judge would see the question, the answer and one evidence fact per call, and return a one-sentence reason and a yes/no verdict. It would score answerable questions the model answered, as faithfulness does, and leave out questions whose evidence quotes can't be found in the index, as the retrieval metrics do.
+
+**Consequences**
+- Positive: honest hedging is no longer penalised, evaluation no longer needs embeddings, and I can focus on faithfulness alignment first. Once added, answer recall will measure completeness, and checking its judge comes down to one yes/no per fact.
+- Negative: answer relevancy from earlier runs can't be compared with new runs. Until answer recall is added, nothing measures completeness. Nothing measures padding or off-topic content either, so a padded answer like Q013's wouldn't be caught. Answer recall will depend on the evidence lists: a fact missing from a list is never checked, and a listed fact the question doesn't really need lowers recall unfairly. One judge call per fact will make evaluation slower, and the judge prompt will need its own check against my labels before I trust it.
+- Revisit if: the answer recall judge's verdicts often disagree with mine, padded or off-topic answers become a problem (consider a conciseness check), or the evidence lists turn out to be incomplete.
+
+
+### ADR 005: Acknowledgement of gaps in the metrics
+
+**Date:** 2026-12-03  
+**Status:** Accepted
+
+**Context**
+I've reviewed which cases my current metrics cover:
+
+| Case | Measured by |
+|---|---|
+| Answerable: was the evidence retrieved? | recall@k, MRR |
+| Answerable: did the model refuse wrongly? | false refusal rate |
+| Answerable and answered: is it grounded in the retrieved chunks? | faithfulness |
+| Answerable and answered: is it complete? | nothing yet (answer recall, planned in ADR 004) |
+| Unanswerable: did the model refuse? | refusal rate, missed refusal rate |
+
+Apart from completeness, the following cases aren't measured:
+1. **Partly answerable questions.** The leaflet answers part of the question but not all of it. For example, Q013's leaflet says not to drive if drowsy, but not when you can drive again. A good answer gives what the leaflet says and makes clear what it doesn't. My refusal label is yes/no, so these answers just count as "answered". Faithfulness catches it if the model fills the gap with made-up information, but nothing checks that the answer flags the gap.
+2. **Applying the leaflet to the patient's situation.** Questions in the `not_suitable_for_patient` and `combinations` categories need the model to reason about a specific patient. An answer can quote the leaflet accurately (so it's faithful) and still reach the wrong conclusion for that patient.
+3. **What a missed refusal said.** The missed refusal rate counts unanswerable questions that were answered, but doesn't look at the answers. An invented dose is much worse than "ask your pharmacist".
+4. **Citations.** The generation prompt asks the model to cite its sources as `[i]`, but nothing checks that the citations point to the right chunks.
+
+**Options considered**
+1. Add metrics or labels for all four gaps now. This gives fuller coverage, but it means several new labels or judges before I've checked that my existing judge (faithfulness) can be trusted.
+2. Record the gaps and prioritise: check faithfulness alignment first (ADR 003), then add answer recall (ADR 004), and come back to these gaps afterwards.
+
+**Evidence**
+From the baseline run (13 questions): there were no missed refusals, so gap 3 hasn't come up yet. Q013 is a partly answerable question (gap 1). I haven't looked at citations or at how the model reasons about specific patients.
+
+**Decision**
+I will use option 2, to keep the evaluation simple and focus on the most important metrics first. These gaps should be listed as known limitations when I report results.
+
+**Consequences**
+- Positive: less to build, label and check at once, and the work stays focused on whether the existing metrics can be trusted.
+- Negative: an answer can score well on every current metric and still fail to flag what the leaflet doesn't say, reach the wrong conclusion for a patient, or cite the wrong source. Missed refusals are counted but their content isn't checked.
+- Revisit if: missed refusals start appearing (run faithfulness on them as a cheap first check), partly answerable questions turn out to be common (consider a `partial` refusal label), I add more patient-specific questions, or citations are going to be shown to users.
