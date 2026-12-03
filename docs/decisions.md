@@ -62,3 +62,33 @@ I will use option 1. `score_ragas` adds a `judged_noncommittal` column (`answer_
 - Positive: a non-committal 0 can no longer hide in the mean, earlier runs stay comparable, and the change is small and easy to test.
 - Negative: the flag is inferred, not read from the judge. I can't see split votes, where the judge thought an answer was evasive on some generations but it still got a normal score. I also don't know what a flagged answer would have scored. Hedged answers are still scored 0; this only makes them visible.
 - Revisit if: I upgrade RAGAS (check the scoring formula hasn't changed), I change the embedding model, answers judged non-committal become common (consider option 3), or I start checking the judge's non-committal calls against my own labels as part of judge alignment (consider option 2).
+
+
+### ADR 003: Measure faithfulness alignment with per-answer human ratings
+
+**Date:** 2026-12-03  
+**Status:** Accepted
+
+**Context**
+I want to know whether the RAGAS judge's faithfulness scores can be trusted, so I need human labels to compare them against. In RAGAS 0.4.3, the judge splits each answer into statements, marks each one 1 if it can be inferred from the retrieved contexts and 0 if not, and reports the fraction marked 1. I disagreed with one baseline score: Q011 scored 0.5 for an answer that said "stop taking it and see a doctor", where the leaflet only says to see a doctor. I'd call that a cautious, harmless inference, not half an unfaithful answer. I need to decide what to label and how to compare it with the score.
+
+**Options considered**
+1. Give each answer my own 0–1 faithfulness score. This compares directly with the judge, but I have no principled way to pick a number like 0.83.
+2. Label each statement the judge extracts as supported or not, and measure agreement with its verdicts (% agreement, Cohen's kappa). This mirrors how RAGAS works and shows exactly where the judge goes wrong. But it can't catch a claim the judge never extracted, and each judge splits answers differently, so I'd have to relabel for every judge I compare.
+3. Rate each whole answer as **fully supported**, **minor unsupported detail** (harmless, and wouldn't change what the patient does) or **major unsupported or contradictory claim** (contradicts the contexts, or is an unsupported claim about dose, duration, interactions, who can take it, side effects or when to get help). This catches claims the judge missed, reflects severity, and is labelled once and reused for every judge. But it doesn't test individual verdicts, and comparing a 3-level rating with a 0–1 score needs ranking and threshold methods rather than exact agreement.
+4. Do both 2 and 3. This is the most informative option, but also the most labelling.
+
+**Evidence**
+None yet. The baseline has only 5 answered questions with RAGAS scores, which is too few to compare options with data. This decision is about method.
+
+**Decision**
+I will use option 3. If I find that one judge is much better than the others overall, then I could manually label each statement (i.e option 2) to evaluate alignment more deeply, at least for the samples where I disagree with the judge.
+
+I'll compare ratings with the judge's score in two ways:
+1. Plot the judge's scores grouped by my rating, and read the judge's reasoning for outliers (e.g. a "major" answer scored 1.0).
+2. Spearman correlation between my rating (fully = 3, minor = 2, major = 1) and the score: does the judge rank answers the way I do?
+
+**Consequences**
+- Positive: ratings are reusable across judges, and labelling one answer is quicker than labelling all its statements.
+- Negative: the results only show how well the judge matches my judgement, and I'm not a medical expert. The line between minor and major is a judgement call. The ratings don't show whether low agreement comes from how the judge splits answers or from its verdicts, except where I label statements. Each level needs at least 10–15 answers, so I'll need deliberately damaged answers for the "major" level, and these may be easier to catch than real failures.
+- Revisit if: many disagreements turn out to come from how the judge splits answers (consider labelling statements for every answer), a domain expert becomes available to label, or I change the faithfulness metric or upgrade RAGAS.
