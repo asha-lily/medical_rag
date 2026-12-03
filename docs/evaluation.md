@@ -119,12 +119,12 @@ I will include a variety of questions which test different aspects of the system
 - Queries in which the medicine is in the dataset, but is spelled incorrectly in the query
 - Queries which can't be answered by the information in the leaflet
 
-This dataset will be split into 2 subsets, which can be thought of as `training` and `test` data sets:
+This dataset will be split into 2 subsets, which can be thought of as `dev` and `test` data sets:
 
-- `training` data: I will run the evaluation pipeline on this data multiple times; at each iteration I'll manually review the results and make updates to the RAG pipeline in order to address any issues identified.
+- `dev` data: I will run the evaluation pipeline on this data multiple times; at each iteration I'll manually review the results and make updates to the RAG pipeline in order to address any issues identified.
 - `test` data: this is 'unseen' data in the sense that I'm not making changes to the pipeline based on how it performs on this data. This should give us a better indication of 'real-world' performance, provided the data set is large and diverse enough.
 
-Given the manual work required to build this dataset, I'll build a small training set to start with, while acknowledging that if this system were to be deployed (especially in a medical setting), a large and diverse test set would be essential. I'll need to be systematic about building the test set with representation across all medicine types and real-world scenarios, without bias towards the scenarios that I know the system performs well on. I think using an AI coding tool will be beneficial here!
+Given the manual work required to build this dataset, I'll build a small dev set to start with, while acknowledging that if this system were to be deployed (especially in a medical setting), a large and diverse test set would be essential. I'll need to be systematic about building the test set with representation across all medicine types and real-world scenarios, without bias towards the scenarios that I know the system performs well on. I think using an AI coding tool will be beneficial here!
 
 While building this dataset I decided to add some additional fields to each sample:
 
@@ -219,7 +219,7 @@ I could of course train a classifier, for example a linear probe on top of a tex
 
 # Baseline results
 
-Now that I have a training set of 13 samples, I'll run my evaluation pipeline to calculate retrieval metrics (`run_retrieval_evaluation.py`) and RAGAS evaluation (`ragas_evaluation.py`) to get a set of baseline results. When I make changes to the system, I'll run evaluation again and compare the results to the baseline.
+Now that I have a dev set of 13 samples, I'll run my evaluation pipeline to calculate retrieval metrics (`run_retrieval_evaluation.py`) and RAGAS evaluation (`ragas_evaluation.py`) to get a set of baseline results. When I make changes to the system, I'll run evaluation again and compare the results to the baseline.
 
 The results from this run are saved in:
 
@@ -272,7 +272,7 @@ If I'm going to put any trust in these RAGAS metrics then I need to understand h
 
 ### Ideas for pipeline improvements
 
-As mentioned above, the purpose of the training dataset is to surface issues with the pipeline. Issues identified in the latest iteration are listed below:
+As mentioned above, the purpose of the dev dataset is to surface issues with the pipeline. Issues identified in the latest iteration are listed below:
 
 - To reduce the risk of retrieving information from the wrong PIL, I could add a classification step (i.e identify which medicine the query is asking about) and filter the chunks that can be retrieved from to those for the specific medicine.
     - Users may ask questions using brand names instead of the generic medicine name, so I could create mappings from brand names to medicine names to use in this classification step.

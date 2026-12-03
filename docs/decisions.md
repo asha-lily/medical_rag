@@ -164,3 +164,49 @@ I will use option 2, to keep the evaluation simple and focus on the most importa
 - Positive: less to build, label and check at once, and the work stays focused on whether the existing metrics can be trusted.
 - Negative: an answer can score well on every current metric and still fail to flag what the leaflet doesn't say, reach the wrong conclusion for a patient, or cite the wrong source. Missed refusals are counted but their content isn't checked.
 - Revisit if: missed refusals start appearing (run faithfulness on them as a cheap first check), partly answerable questions turn out to be common (consider a `partial` refusal label), I add more patient-specific questions, or citations are going to be shown to users.
+
+
+### ADR 006: Separate datasets for developing, testing and judge alignment
+
+**Date:** 2026-12-03  
+**Status:** Accepted
+
+**Context**
+Now that I'm working on LLM judge evaluation, my project needs 3 kinds of data. To avoid confusion between these datasets, I've decided to lay them out clearly:
+
+1. A `dev` set: samples to iterate on the pipeline with, e.g. tuning the generation prompt
+2. A `test` set: samples to report the pipeline's performance on, without having tuned on them
+3. An `LLM judge alignment` set: samples for checking the LLM judge against my own ratings (ADR 003), and later the answer recall judge (ADR 004)
+
+I need to decide how these relate, how big they should be, and when the test set is used. `docs/evaluation.md` already plans a "dev"/"test" split of the ground truth set.
+
+**Options considered**
+1. Dev and test splits of the ground truth set, plus a separate judge alignment set built only from dev questions, using the test set only at milestones. This keeps reported numbers honest, at the cost of writing more questions.
+2. As option 2, but with judge alignment samples drawn from test questions too. This gives more variety, but rating answers means reading them closely, which would tempt me to tune the pipeline on test questions.
+
+**Evidence**
+Rough 95% confidence intervals show what each size can detect:
+
+| Questions | 95% interval for a rate of about 80% |
+|---|---|
+| 25 | ±16 points |
+| 50 | ±11 points |
+| 100 | ±8 points |
+
+| Alignment samples | 95% interval for a Spearman correlation of 0.7 |
+|---|---|
+| 30 | 0.45–0.85 |
+| 60 | 0.54–0.81 |
+| 100 | 0.58–0.79 |
+
+**Decision**
+I will use option 2. The numbers of samples I've specified are low because for the first iteration of this project I don't want to spend so long labelling that I don't have time to cover the main areas (see project roadmap). As I've acknowledged in `evaluation.md`, for a production system I'd want to be more rigorous about the size and diversity of the test datasets.
+- **Dev set**: the pipeline is tuned on it. My current 13 questions are dev, because I've already studied them.
+- **Test set:** ideally this should be written alongside the dev questions, then split from them randomly, stratified by category. I've already written a small dev set, so when I add more samples I'll split and add some to the test set. I'll run it only at milestones: freeze the pipeline, run once, and report. If I change the pipeline because of something the test results showed, those questions become dev questions and I'll need new test questions. Targets: 20 dev and 20 test questions, with a few per category in each.
+- **Judge alignment set:** frozen samples (question, contexts, answer) from dev questions only, plus deliberately damaged copies, to check whether the judge evaluates them appropriately. I'll start with about 30 samples, roughly 10 per rating level. I'll compute 95% bootstrap intervals (1,000 resamples) for Spearman, and for the difference between judges. With this small sample size, the difference between the leading judges may be too wide to choose between them, in which case I'll consider adding more samples and recomputing.
+- **Answer recall later** reuses the same alignment samples with a new set of labels, plus damaged copies that remove facts. Since I'll need to tune the judge prompt, I need both a dev set and a test set, so I'll hold back about a third of the dev set to use as a test set.
+
+**Consequences**
+- Positive: reported test numbers aren't inflated by tuning. The judge alignment work can't leak into the test set. The bootstrap rule tells me when I have enough alignment samples, and the same samples serve both judges.
+- Negative: more questions to write. Sets this small can only detect large differences, roughly 15–20 points for rates or about 0.15 in Spearman, so small improvements won't be measurable. Choosing a judge on the alignment set is a mild form of tuning on it. Every time I tune on test results, I need fresh test questions.
+- Revisit if: I need to detect smaller differences (more questions), the test set gets used for tuning (replace it), or the alignment intervals stay too wide after adding samples.
