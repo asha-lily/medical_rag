@@ -17,6 +17,7 @@ labels; refusal and RAGAS metrics do.
 import argparse
 import json
 import logging
+import re
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -57,7 +58,7 @@ GENERATION_K = RetrievalConfig().k_chunks_to_retrieve
 K_VALUES = tuple(k for k in (1, 3) if k < GENERATION_K) + (GENERATION_K,)
 
 RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
-RAGAS_METRICS = ("faithfulness", "answer_relevancy")
+RAGAS_METRICS = ("faithfulness",)
 
 
 def _all_chunks(store) -> list[Document]:
@@ -182,24 +183,14 @@ def _format_rate(numerator: int, denominator: int) -> str:
     return f"{numerator}/{denominator} ({numerator / denominator:.0%})"
 
 
-def _summarise_noncommittal(ragas: pd.DataFrame) -> tuple[list[str], pd.Series]:
-    """Split answer relevancy into judged-non-committal ids and the other scores.
+def score_ragas(run: dict, ragas_config: RAGASConfig) -> pd.DataFrame:
+    """RAGAS faithfulness for questions that are answerable and were answered.
 
-    Returns the ids scored 0 for being non-committal, and the answer relevancy
-    scores of the rest (NaNs included, so .count() and .mean() skip them).
-    """
-    flagged = ragas["judged_noncommittal"]
-    return ragas.loc[flagged, "id"].tolist(), ragas.loc[~flagged, "answer_relevancy"]
-
-
-def score_ragas(run: dict) -> pd.DataFrame:
-    """RAGAS metrics for questions that are answerable and were answered.
-
-    AnswerRelevancy scores a refusal as 0, so refusals are left out: correct
-    refusals are covered by the refusal rate, and refusals of answerable
-    questions by the false refusal rate. This means the number of questions
-    scored depends on the model's behaviour, so read these means alongside the
-    false refusal rate.
+    Refusals are left out because faithfulness isn't meaningful for an answer
+    with no claims: correct refusals are covered by the refusal rate, and
+    refusals of answerable questions by the false refusal rate. This means the
+    number of questions scored depends on the model's behaviour, so read these
+    means alongside the false refusal rate.
     """
     records = [
         rec for rec in run["records"] if rec["answerable"] and not rec["refusal"]
@@ -214,11 +205,10 @@ def score_ragas(run: dict) -> pd.DataFrame:
             "question": rec["question"],
             "answer": rec["answer"],
             "contexts": [d["page_content"] for d in rec["docs"]],
-            "ground_truth": rec["reference_answer"],
         }
         for rec in records
     ]
-    result = evaluate_rag_samples(samples, RAGASConfig())
+    result = evaluate_rag_samples(samples, ragas_config)
     df = result.to_pandas()
     df.insert(0, "id", [rec["id"] for rec in records])
 
@@ -238,8 +228,17 @@ def score_ragas(run: dict) -> pd.DataFrame:
                 ", ".join(missing),
             )
 
-    df["judged_noncommittal"] = df["answer_relevancy"] == 0
     return df
+
+
+def _ragas_results_path(label: str, judge_model: str) -> Path:
+    """One RAGAS CSV per judge, so re-scoring a run with another judge doesn't overwrite.
+
+    Ollama names contain ':' and can contain '/', so anything outside
+    [A-Za-z0-9._-] is replaced with '-' (e.g. qwen3:8b -> qwen3-8b).
+    """
+    judge_name = re.sub(r"[^A-Za-z0-9._-]+", "-", judge_model)
+    return RESULTS_DIR / f"run_{label}_ragas_{judge_name}.csv"
 
 
 def run_all_evaluation(
@@ -284,19 +283,16 @@ def run_all_evaluation(
 
     if skip_ragas:
         return
-    ragas = score_ragas(run)
-    ragas_results_path = RESULTS_DIR / f"run_{label}_ragas.csv"
+    ragas_config = RAGASConfig()
+    ragas = score_ragas(run, ragas_config)
+    ragas_results_path = _ragas_results_path(label, ragas_config.model_name)
     ragas.to_csv(ragas_results_path, index=False)
-    print(f"\n=== RAGAS metrics ({len(ragas)} answerable, answered questions) ===")
+    print(
+        f"\n=== RAGAS metrics, judge {ragas_config.model_name} "
+        f"({len(ragas)} answerable, answered questions) ==="
+    )
     for metric in RAGAS_METRICS:
         print(f"{metric:<18} {ragas[metric].mean():.2f}  (n={ragas[metric].count()})")
-
-    noncommittal, committal = _summarise_noncommittal(ragas)
-    n_scored = ragas["answer_relevancy"].count()
-    print(f"  excl. non-committal {committal.mean():.2f}  (n={committal.count()})")
-    print(f"Judged non-committal: {_format_rate(len(noncommittal), n_scored)}")
-    if noncommittal:
-        print(f"Non-committal: {', '.join(noncommittal)}")
     print(f"Per-question results saved to {ragas_results_path}")
 
 

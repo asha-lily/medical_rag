@@ -1,16 +1,14 @@
-import ollama
 import logging
 
-from langchain_huggingface import HuggingFaceEmbeddings
-from langchain_ollama import ChatOllama
+import ollama
 from langchain_core.callbacks import BaseCallbackHandler
-from ragas import EvaluationDataset, evaluate, RunConfig
+from langchain_ollama import ChatOllama
+from ragas import EvaluationDataset, RunConfig, evaluate
 from ragas.dataset_schema import SingleTurnSample
-from ragas.embeddings import LangchainEmbeddingsWrapper
 from ragas.llms import LangchainLLMWrapper
-from ragas.metrics import AnswerRelevancy, Faithfulness
+from ragas.metrics import Faithfulness
 
-from rag_pipeline.config import EmbeddingModelConfig, RAGASConfig
+from rag_pipeline.config import RAGASConfig
 
 log = logging.getLogger(__name__)
 
@@ -41,26 +39,9 @@ def _make_ragas_llm(config: RAGASConfig) -> LangchainLLMWrapper:
     )
 
 
-def _make_ragas_embeddings(config: EmbeddingModelConfig) -> LangchainEmbeddingsWrapper:
-    """Wrap a Langchain embedding model in a RAGAS embeddings interface."""
-    emb = HuggingFaceEmbeddings(
-        model_name=config.model_name,
-        encode_kwargs={"normalize_embeddings": config.normalize_embeddings},
-    )
-    return LangchainEmbeddingsWrapper(emb)
-
-
-def _build_metrics(
-    ragas_config: RAGASConfig,
-    emb_config: EmbeddingModelConfig,
-) -> list:
-    """Return RAGAS metrics configured to use the local Ollama model & HuggingFace embeddings."""
-    ragas_llm = _make_ragas_llm(ragas_config)
-    ragas_embeddings = _make_ragas_embeddings(emb_config)
-    return [
-        Faithfulness(llm=ragas_llm),
-        AnswerRelevancy(llm=ragas_llm, embeddings=ragas_embeddings),
-    ]
+def _build_metrics(ragas_config: RAGASConfig) -> list:
+    """Return RAGAS metrics configured to use the local Ollama judge."""
+    return [Faithfulness(llm=_make_ragas_llm(ragas_config))]
 
 
 def require_ollama_model(model_name: str) -> None:
@@ -80,22 +61,16 @@ def require_ollama_model(model_name: str) -> None:
 def evaluate_rag_samples(
     samples: list[dict],
     ragas_config: RAGASConfig | None = None,
-    emb_config: EmbeddingModelConfig | None = None,
 ):
-    """Run RAGAS evaluation on a list of collected RAG outputs.
+    """Run RAGAS faithfulness on a list of collected RAG outputs.
 
     Each sample dict must have:
         question  (str)
         answer    (str)
         contexts  (list[str])   — the retrieved chunk texts
-
-    Optionally:
-        ground_truth (str) — needed for context_precision / context_recall metrics
     """
     if ragas_config is None:
         ragas_config = RAGASConfig()
-    if emb_config is None:
-        emb_config = EmbeddingModelConfig()
 
     require_ollama_model(ragas_config.model_name)
 
@@ -104,7 +79,6 @@ def evaluate_rag_samples(
             user_input=s["question"],
             response=s["answer"],
             retrieved_contexts=s["contexts"],
-            reference=s.get("ground_truth", ""),
         )
         for s in samples
     ]
@@ -114,6 +88,6 @@ def evaluate_rag_samples(
         timeout=ragas_config.timeout_seconds,
         max_workers=ragas_config.max_workers,
     )
-    metrics = _build_metrics(ragas_config, emb_config)
+    metrics = _build_metrics(ragas_config)
     log.info("Running RAGAS on %d samples with %d metrics.", len(samples), len(metrics))
     return evaluate(dataset, metrics=metrics, run_config=run_config)

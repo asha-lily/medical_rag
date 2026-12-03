@@ -1,6 +1,6 @@
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
-from dataclasses import dataclass
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -56,4 +56,4 @@ class RAGASConfig:
 
     # Number of requests that can be processed in parallel is limited by my laptop's processing power
     max_workers: int = 1
-    timeout_seconds: int = 600
+    timeout_seconds: int = 200
