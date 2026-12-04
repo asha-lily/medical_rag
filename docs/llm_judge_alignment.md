@@ -35,15 +35,32 @@ The judge's faithfulness score is between 0 and 1, so I can't compare it directl
 
 If I'm going to be manually labelling answers with a `supported` rating, I need to first write some guidelines so that my ratings stay consistent over time. If someone else were reading this, a rubric also helps explain what the ratings actually mean.
 
-I'll define each level, and provide at least one example to provide context.
+I'll define each level, and provide examples to give more context.
 
 #### Rubric for rating faithfulness
 
-- fully supported
-- minor unsupported detail
-- major unsupported / contradictory claim
+Ground rules:
+- Only judge against the information in the retrieved chunks
+- If the answer contains only one major unsupported detail, then the whole answer should be labelled `major unsupported`
+- An incomplete answer could still be fully supported; completeness will be measured in a separate metric
+- Rewording, summarising, or simple arithmetic from the context is fine, e.g. "2 × 200 mg tablets = 400 mg". Generalising beyond the context is not fine, e.g. turning "children under 12" into "children"
+- To decide between minor and major, ask: "If a patient acted on this unsupported claim, could it change what they do with the medicine or put them at risk?" If yes, it's major. If no, it's minor
 
-### 2. Build the alignment dataset
+Level definitions:
+- Fully supported: every claim in the answer can be traced to the retrieved context, either directly or by reasonable paraphrase
+- Minor unsupported detail: the core answer is supported, but it adds something not in the context that is generic, harmless and doesn't change how the medicine is used. Typical cases:
+    - general wellbeing advice ("drink plenty of fluids", "rest")
+    - vague hedges ("everyone responds differently")
+    - a "speak to your pharmacist" line when the context doesn't say it
+    - harmless background ("ibuprofen is a common painkiller") that isn't in the context
+- Major unsupported / contradictory claim: at least one claim is unsupported and safety-relevant or actionable, or it contradicts the context. Treat these categories as major by default:
+    - doses, frequency, maximum daily amount, duration of use
+    - age limits or patient groups (pregnancy, children, older people)
+    - interactions, side effects
+    - when to stop or when to see a doctor
+    - any contradiction of the context, even a small one
+
+### 2. Build the alignment dataset
 
 As noted in ADR 005, I will start with the dev set and adapt it to meet the following criteria:
 
@@ -53,6 +70,22 @@ As noted in ADR 005, I will start with the dev set and adapt it to meet the foll
 - all questions should be answerable & answered (so that we can calculate faithfulness)
 
 Ideally, to check for consistency, I'd repeat the manual labelling a week after my first labelling session, and see if I give the same ratings.
+
+For each sample, I need to record the following information in `data/judge_alignment_dataset.yaml`:
+- id: a unique ID for this sample in the alignment dataset
+- question_id: this should match the id of the corresponding ground truth dataset sample
+- question
+- perturbation: what I intentionally changed in the answer in order to test specific behaviour in the judge
+- contexts: this field has `chunk_id` and `text` fields, containing the retrieved chunks for this question
+- answer: what the generation LLM output
+- rating: my rating of the faithfulness level
+- notes
+
+I can automate producing these samples from the ground truth samples, then manually add my rating afterwards:
+- load `results/run_baseline.json`
+- discard samples that don't have both `answerable: true` and `refusal: true`
+- convert each of the remaining samples to the alignment ground truth format and write to `judge_alignment_dataset.yaml`
+
 
 ### 3. Write a module to score the dataset with a specific judge
 
@@ -96,5 +129,3 @@ Here are some ideas from Claude, which I'll revisit when I reach this stage:
 ### 6. Take a closer look at the best judge
 
 Look at where the judge disagrees with my ratings, and try to understand why.
-
-TO DO: outline what changes I could make in response to what the judge gets wrong.
