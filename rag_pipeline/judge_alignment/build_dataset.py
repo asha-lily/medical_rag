@@ -1,6 +1,6 @@
 """Build the dataset used to evaluate judge alignment. Uses the results from a saved pipeline run.
 
-uv run python -m rag_pipeline.build_alignment_dataset --from-run baseline
+uv run python -m rag_pipeline.judge_alignment.build_dataset --from-run baseline
 
 Writes one sample for each question that is answerable and was answered, with the answer and the retrieved contexts copied exactly as the run saved them. Perturbed copies and all ratings are then added by hand. The script refuses to write to a file that already holds samples, so it can't wipe out labels.
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from rag_pipeline.judge_alignment_dataset import DEFAULT_ALIGNMENT_SET_PATH
+from rag_pipeline.judge_alignment.dataset import DEFAULT_ALIGNMENT_SET_PATH
 from rag_pipeline.refusal_metrics import validate_refusal_labels
 from rag_pipeline.run_evaluation import load_run
 
