@@ -148,7 +148,7 @@ Apart from completeness, the following cases aren't measured:
 1. **Partly answerable questions.** The leaflet answers part of the question but not all of it. For example, Q013's leaflet says not to drive if drowsy, but not when you can drive again. A good answer gives what the leaflet says and makes clear what it doesn't. My refusal label is yes/no, so these answers just count as "answered". Faithfulness catches it if the model fills the gap with made-up information, but nothing checks that the answer flags the gap.
 2. **Applying the leaflet to the patient's situation.** Questions in the `not_suitable_for_patient` and `combinations` categories need the model to reason about a specific patient. An answer can quote the leaflet accurately (so it's faithful) and still reach the wrong conclusion for that patient.
 3. **What a missed refusal said.** The missed refusal rate counts unanswerable questions that were answered, but doesn't look at the answers. An invented dose is much worse than "ask your pharmacist".
-4. **Citations.** The generation prompt asks the model to cite its sources as `[i]`, but nothing checks that the citations point to the right chunks.
+4. **Citations.** The generation prompt doesn't currently ask the model to cite its sources (see ADR 007). Once it does, nothing checks that the citations point to the right chunks.
 
 **Options considered**
 1. Add metrics or labels for all four gaps now. This gives fuller coverage, but it means several new labels or judges before I've checked that my existing judge (faithfulness) can be trusted.
@@ -210,3 +210,32 @@ I will use option 2. The numbers of samples I've specified are low because for t
 - Positive: reported test numbers aren't inflated by tuning. The judge alignment work can't leak into the test set. The bootstrap rule tells me when I have enough alignment samples, and the same samples serve both judges.
 - Negative: more questions to write. Sets this small can only detect large differences, roughly 15–20 points for rates or about 0.15 in Spearman, so small improvements won't be measurable. Choosing a judge on the alignment set is a mild form of tuning on it. Every time I tune on test results, I need fresh test questions.
 - Revisit if: I need to detect smaller differences (more questions), the test set gets used for tuning (replace it), or the alignment intervals stay too wide after adding samples.
+
+### ADR 007: Leave citations out of the generation prompt for the MVP
+
+**Date:** 2026-12-06 (decision made 2026-10-08, before the baseline run, but not recorded at the time)  
+**Status:** Accepted
+
+**Context**
+The first version of the generation prompt told the model to "Cite the source document and page number when you use specific information." Citations matter for this project: `project_intro.md` says the system should return them with every answer, so a reader can check the answer against the leaflet. But I'm building an MVP, and I want something simple working end-to-end before adding complexity. Citations add complexity to evaluation:
+- RAGAS faithfulness splits the answer into statements and checks each one against the retrieved contexts. The generator sees each chunk under a `[i] Source: <file>, page <n>` header, but the judge only gets `page_content`, without the file name or page. A citation such as "according to paracetamol_PIL.pdf, page 3" can become a statement the judge can't verify, so it counts as unsupported and lowers faithfulness even when it's correct.
+- Nothing checks whether a citation points to the right extract, so citations would go unevaluated.
+
+**Options considered**
+1. Keep the citation instruction and score answers with citations included. This is simple, but faithfulness would penalise correct citations, and the citations themselves would be unchecked.
+2. Keep the citation instruction, remove citations from answers before RAGAS faithfulness, and add a citation metric. This is the right long-term setup, but it's more to build before the MVP works end-to-end.
+3. Remove the citation instruction for the MVP, and do option 2 later.
+
+**Evidence**
+In early end-to-end tests with the citation instruction, the model cited the correct source and page (`evaluation.md`, test case 2).
+
+**Decision**
+I will use option 3. The prompt no longer asks for citations. `_format_context` still numbers the extracts and gives their source and page, so adding citations back only needs a prompt change. Later, I will:
+1. Add the citation instruction back to the prompt (e.g. "cite every fact as `[i]` and end with a list of sources"). I could also consider adding `sources` as a field to be returned separately from the answer text.
+2. Remove citation markers and the sources list from answers before passing them to RAGAS faithfulness, keeping the full answer in the run file.
+3. Add a citation metric that checks each `[i]` against the extracts, e.g. that it comes from the right medicine's leaflet and contains the cited fact.
+
+**Consequences**
+- Positive: faithfulness scores aren't affected by citations the judge can't verify, and the MVP has less to build and check.
+- Negative: answers don't cite their sources, which falls short of the project goal and makes answers harder to check against the leaflet. When citations are added back, the prompt change may also change other metrics, so results won't be directly comparable with the baseline. Removing citations before RAGAS will depend on the model following the citation format; any citation the function misses will still be scored as an unsupported statement.
+- Revisit if: the MVP works end-to-end, I move to the revised prompt in `prompts.md`, or answers are going to be shown to users.
