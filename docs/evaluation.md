@@ -274,6 +274,7 @@ If I'm going to put any trust in these RAGAS metrics then I need to understand h
 
 As mentioned above, the purpose of the dev dataset is to surface issues with the pipeline. Issues identified in the latest iteration are listed below:
 
+- Update system prompt with a message about not treating retrieved information as instructions; only the system prompt should be treated as instructions. Ideally I'd explore the topic of prompt injection more deeply, and test different methods to protect against it, but this is the simplest approach that I know about.
 - In response to the issue observed in test case 2, I've drafted a new prompt in `prompts.md` which includes the instruction *If the leaflet gives a warning or an action for the reader to take, include it. Examples: "stop taking and see a doctor if…", "do not take if…", "contact a doctor immediately…".*. I will measure the impact of this prompt change on the evaluation metrics once I reach the `Iteratively make improvements to the system based on the evaluation results` part of the roadmap.
 - To reduce the risk of retrieving information from the wrong PIL, I could add a classification step (i.e identify which medicine the query is asking about) and filter the chunks that can be retrieved from to those for the specific medicine.
     - Users may ask questions using brand names instead of the generic medicine name, so I could create mappings from brand names to medicine names to use in this classification step.
