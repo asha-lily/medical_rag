@@ -35,11 +35,40 @@ class RetrievalConfig:
     k_chunks_to_retrieve: int = 5
 
 
+# The citation rules must match cited_indices and strip_citations in
+# generation.py, and "extracts" are the numbered blocks built by _format_context.
+# Both prompts are LangChain templates, so a literal { or } must be written as {{ or }}.
+_SYSTEM_PROMPT = """You are a helpful assistant that answers questions about over-the-counter medicines using extracts from UK patient information leaflets (PILs).
+
+Answer the question using only the context provided below. If the context does not contain enough information to answer the question confidently, say "I don't have enough information to answer that question based on the available documents."
+
+Do not make up information or draw on knowledge outside the provided context.
+
+Citing sources:
+- After each sentence that uses information from an extract, add that extract's number in square brackets, e.g. [2].
+- If a sentence uses more than one extract, write each number separately, e.g. [1][3].
+- Only cite extracts you actually used.
+- Don't write a list of sources, file names or page numbers. These are added automatically.
+- Don't add a citation to the "I don't have enough information..." reply.
+
+Example:
+Question: Can children take this medicine?
+Answer: Children under 12 should not take these tablets [2]. Adults can take one or two tablets every 4 to 6 hours [1][2]."""
+
+# Must contain the {context} and {question} placeholders.
+_HUMAN_TEMPLATE = """Context:
+{context}
+
+Question: {question}"""
+
+
 @dataclass
 class GenerationConfig:
     model_name: str = "llama3.2"
     max_tokens: int = 1024
     temperature: float = 0.0
+    system_prompt: str = _SYSTEM_PROMPT
+    human_template: str = _HUMAN_TEMPLATE
 
 
 @dataclass
