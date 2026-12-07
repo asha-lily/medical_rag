@@ -24,29 +24,19 @@ uv run python -m rag_pipeline.run_evaluation --from-run <name>              # re
 uv run python -m rag_pipeline.run_evaluation --from-run <name> --skip-ragas # retrieval + refusal metrics only
 
 uv run ruff check . && uv run ruff format .
-uv run --with pytest pytest tests/                                   
+uv run --with pytest pytest tests/
 uv run --with pytest pytest tests/test_retrieval_metrics.py::test_name
 ```
 
-## Architecture
+## Gotchas and decisions
 
-`rag_pipeline/` holds library modules plus thin `run_*.py` entry points. All tunable settings (chunk size, embedding model, k, LLM names, RAGAS judge settings) are dataclasses in `rag_pipeline/config.py`.
-
-Indexing flow (`run_indexing.py`):
-1. `parse_documents.py`: Docling converts each PDF and splits it into **one LangChain `Document` per section**, using layout-detected headings. Metadata: `medicine_name` (taken from the filename, e.g. `ibuprofen_PIL.pdf` → "Ibuprofen"), `source` (the filename), `heading`, `page`, `section_index`. Docling is forced onto the CPU because MPS doesn't support float64.
-2. `chunking.py`: a section that fits in `chunk_size` stays as one chunk; only oversized sections are split with `RecursiveCharacterTextSplitter`. Each chunk gets a `chunk_id` of `{source}#{section_index}.{chunk_index}`, and `Medicine: …` / `Section: …` lines are **prepended to `page_content`**, so they get embedded.
-3. `vector_store.py`: BGE-small embeddings (normalized) go into a persistent Chroma store at `PIL_docs_vector_store/` in the repo root, using `chunk_id` as the Chroma id. `run_indexing` **does not rebuild an existing store**. After changing parsing, chunking or embedding, delete `PIL_docs_vector_store/` and re-index. (`chroma_db/` is an older, gitignored store.)
-
-Query flow:
-- `retrieval.py`: BGE needs `EmbeddingModelConfig.query_instruction` prepended to **queries only, not documents**. `retrieve()` handles this, and `DocumentRetriever` wraps it as a LangChain `BaseRetriever` for use in LCEL chains.
-- `generation.py`: an LCEL chain returning `{docs, question, answer}`. The context is formatted as numbered `[i] Source: <file>, page <n>` blocks so the model can cite them. The system prompt tells the model to refuse when the context is insufficient.
-
-Evaluation:
-- **Ground truth set**: `data/ground_truth_dataset.yaml` (gitignored), loaded and validated by `ground_truth_data_set.py`. Each question has `answerable`, and answerable questions have `evidence` items of `{source, quote}`. Entries whose quotes start with `TODO` are skipped.
-- **Retrieval metrics** (`retrieval_metrics.py`) work at the **fact level, not the chunk level**: an evidence item counts as retrieved if a chunk from the same `source` contains its quote after `normalise()`. Recall@k and MRR are all derived from each item's first-match rank. This avoids double-counting quotes duplicated by chunk overlap. `collect_run` checks this against the index and records unfindable ids in the run, which are then excluded from the metrics.
-- **Generation metrics** (`ragas_evaluation.py`): RAGAS Faithfulness and AnswerRelevancy, using the local Ollama judge and the same HF embeddings. `max_workers` is kept low for laptop hardware. Only questions that are answerable **and** hand-labelled `refusal: false` are sent to RAGAS.
-- **Refusal metrics** (`run_evaluation.py`): from the hand-labelled `refusal` field. Refusal rate = refused / unanswerable, missed refusal rate = 1 − that, false refusal rate = refused / answerable. Labels are validated (strict bools) before refusal metrics and RAGAS run.
-
-`notebooks/` holds exploratory work for each pipeline stage, and `docs/` holds design notes and evaluation write-ups. nbstripout clears notebook outputs on commit.
-
-`openfda_drug_labels/` is a separate script set for fetching US openFDA drug labels into `raw_labels/`, a possible future data source. It isn't wired into the pipeline yet. It uses bare imports (`from config import …`), so run it from inside that directory.
+- All tunable settings (chunk size, embedding model, k, LLM names, RAGAS judge settings) live as dataclasses in `rag_pipeline/config.py`; add new ones there.
+- `run_indexing` **does not rebuild an existing store**. After changing parsing, chunking or embedding, delete `PIL_docs_vector_store/` and re-index. (`chroma_db/` is an older, gitignored store; ignore it.)
+- Docling is forced onto the CPU because MPS doesn't support float64.
+- `Medicine: …` / `Section: …` lines are prepended to each chunk's `page_content`, so they are embedded and are part of the text that evidence quotes are matched against.
+- BGE's `EmbeddingModelConfig.query_instruction` goes on **queries only, never documents**. Use `retrieve()` / `DocumentRetriever`, which handle this.
+- The ground truth set `data/ground_truth_dataset.yaml` is gitignored. Entries whose quotes start with `TODO` are skipped.
+- Retrieval metrics are **fact-level, not chunk-level**: an evidence item counts as retrieved if a chunk from the same `source` contains its quote after `normalise()`. This avoids double-counting quotes duplicated by chunk overlap. Evidence that can't be found in the index is recorded in the run and excluded from metrics.
+- `refusal` labels are set by hand, not by a model. Refusal metrics and RAGAS refuse to run until every label is a strict bool. Only answerable questions labelled `refusal: false` are sent to RAGAS.
+- RAGAS runs Faithfulness only (AnswerRelevancy was dropped; see ADR 004 in `docs/decisions.md`). `max_workers` is kept low on purpose for laptop hardware.
+- `openfda_drug_labels/` is a separate, not-yet-wired-in script set that uses bare imports (`from config import …`), so run it from inside that directory.
