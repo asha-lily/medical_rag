@@ -32,7 +32,7 @@ from rag_pipeline.config import (
     RAGASConfig,
     RetrievalConfig,
 )
-from rag_pipeline.generation import create_answer_chain
+from rag_pipeline.generation import create_answer_chain, strip_citations
 from rag_pipeline.ground_truth_data_set import (
     load_ground_truth_set,
 )
@@ -203,7 +203,8 @@ def score_ragas(run: dict, ragas_config: RAGASConfig) -> pd.DataFrame:
     samples = [
         {
             "question": rec["question"],
-            "answer": rec["answer"],
+            # The judge only sees chunk text, so it can't verify [i] markers.
+            "answer": strip_citations(rec["answer"]),
             "contexts": [d["page_content"] for d in rec["docs"]],
         }
         for rec in records

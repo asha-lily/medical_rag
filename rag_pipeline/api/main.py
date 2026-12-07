@@ -14,7 +14,7 @@ from langfuse.langchain import CallbackHandler
 
 from rag_pipeline.api.schemas import QueryRequest, QueryResponse, Source
 from rag_pipeline.config import GenerationConfig
-from rag_pipeline.generation import create_rag_chain
+from rag_pipeline.generation import cited_indices, create_rag_chain
 from rag_pipeline.retrieval import create_retriever
 from rag_pipeline.vector_store import (
     create_embedding_model,
@@ -52,8 +52,9 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
-def _to_source(doc: Document) -> Source:
+def _to_source(index: int, doc: Document) -> Source:
     return Source(
+        index=index,
         source=doc.metadata["source"],
         page=doc.metadata.get("page"),
         chunk_id=doc.metadata["chunk_id"],
@@ -82,9 +83,16 @@ def post_query(query_request: QueryRequest, request: Request) -> QueryResponse:
             detail="LLM backend returned an error.",
         ) from e
 
+    # Only the extracts the answer cites, in the order they're first cited.
+    # Citations to extracts that don't exist are dropped.
+    docs = result["docs"]
     return QueryResponse(
         answer=result["answer"],
-        sources=[_to_source(doc) for doc in result["docs"]],
+        sources=[
+            _to_source(i, docs[i - 1])
+            for i in cited_indices(result["answer"])
+            if 1 <= i <= len(docs)
+        ],
     )
 
 

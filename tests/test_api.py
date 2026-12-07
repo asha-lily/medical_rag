@@ -55,7 +55,7 @@ def test_query_returns_answer_and_sources(client: TestClient, rag_chain: Mock):
     # Given
     rag_chain.invoke.return_value = {
         "question": "Can I take ibuprofen?",
-        "answer": "Yes, but...",
+        "answer": "Yes, but... [1]",
         "docs": [
             Document(
                 page_content="...",
@@ -74,9 +74,10 @@ def test_query_returns_answer_and_sources(client: TestClient, rag_chain: Mock):
     # Then
     assert response.status_code == 200
     assert response.json() == {
-        "answer": "Yes, but...",
+        "answer": "Yes, but... [1]",
         "sources": [
             {
+                "index": 1,
                 "source": "ibuprofen_PIL.pdf",
                 "page": 2,
                 "chunk_id": "ibuprofen_PIL.pdf#3.0",
@@ -84,6 +85,34 @@ def test_query_returns_answer_and_sources(client: TestClient, rag_chain: Mock):
         ],
     }
     rag_chain.invoke.assert_called_once_with("Can I take ibuprofen?")
+
+
+def test_query_returns_only_valid_cited_sources(client: TestClient, rag_chain: Mock):
+    # Given: 3 extracts; the answer cites [3] then [1], repeats [1], and cites
+    # [7], which doesn't exist. Extract [2] isn't cited.
+    docs = [
+        Document(
+            page_content="...",
+            metadata={
+                "source": f"doc{i}.pdf",
+                "page": i,
+                "chunk_id": f"doc{i}.pdf#0.0",
+            },
+        )
+        for i in (1, 2, 3)
+    ]
+    rag_chain.invoke.return_value = {
+        "question": "Q?",
+        "answer": "A [3]. B [1][7]. C [1].",
+        "docs": docs,
+    }
+
+    # When
+    response = client.post("/query", json={"question": "Q?"})
+
+    # Then
+    assert [s["index"] for s in response.json()["sources"]] == [3, 1]
+    assert [s["source"] for s in response.json()["sources"]] == ["doc3.pdf", "doc1.pdf"]
 
 
 def test_query_strips_whitespace_from_question(client: TestClient, rag_chain: Mock):

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import yaml
 
+from rag_pipeline.generation import strip_citations
 from rag_pipeline.judge_alignment.dataset import DEFAULT_ALIGNMENT_SET_PATH
 from rag_pipeline.refusal_metrics import validate_refusal_labels
 from rag_pipeline.run_evaluation import load_run
@@ -56,7 +57,8 @@ def record_to_sample(record: dict, sample_id: str) -> dict:
             {"chunk_id": d["metadata"]["chunk_id"], "text": d["page_content"]}
             for d in record["docs"]
         ],
-        "answer": record["answer"],
+        # Stored as the judge receives it: score_ragas strips [i] markers.
+        "answer": strip_citations(record["answer"]),
         "rating": None,
         "notes": None,
     }
