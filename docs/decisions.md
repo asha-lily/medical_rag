@@ -211,31 +211,38 @@ I will use option 2. The numbers of samples I've specified are low because for t
 - Negative: more questions to write. Sets this small can only detect large differences, roughly 15–20 points for rates or about 0.15 in Spearman, so small improvements won't be measurable. Choosing a judge on the alignment set is a mild form of tuning on it. Every time I tune on test results, I need fresh test questions.
 - Revisit if: I need to detect smaller differences (more questions), the test set gets used for tuning (replace it), or the alignment intervals stay too wide after adding samples.
 
-### ADR 007: Leave citations out of the generation prompt for the MVP
+### ADR 007: Include citations in the generation prompt, and remove them before RAGAS
 
-**Date:** 2026-12-06 (decision made 2026-10-08, before the baseline run, but not recorded at the time)  
+**Date:** 2026-12-07
 **Status:** Accepted
 
 **Context**
-The first version of the generation prompt told the model to "Cite the source document and page number when you use specific information." Citations matter for this project: `project_intro.md` says the system should return them with every answer, so a reader can check the answer against the leaflet. But I'm building an MVP, and I want something simple working end-to-end before adding complexity. Citations add complexity to evaluation:
+Citations matter for this project: `project_intro.md` says the system should return them with every answer, so a reader can check the answer against the leaflet. Citations add complexity to evaluation:
 - RAGAS faithfulness splits the answer into statements and checks each one against the retrieved contexts. The generator sees each chunk under a `[i] Source: <file>, page <n>` header, but the judge only gets `page_content`, without the file name or page. A citation such as "according to paracetamol_PIL.pdf, page 3" can become a statement the judge can't verify, so it counts as unsupported and lowers faithfulness even when it's correct.
 - Nothing checks whether a citation points to the right extract, so citations would go unevaluated.
 
+Leaving citations out until later would also make results harder to compare: adding them back changes the prompt, which may change refusal rates and faithfulness as well, so every run before that point would need re-running to compare like with like. The sooner the prompt includes citations, the fewer runs are affected.
+
 **Options considered**
 1. Keep the citation instruction and score answers with citations included. This is simple, but faithfulness would penalise correct citations, and the citations themselves would be unchecked.
-2. Keep the citation instruction, remove citations from answers before RAGAS faithfulness, and add a citation metric. This is the right long-term setup, but it's more to build before the MVP works end-to-end.
+2. Keep the citation instruction, remove citations from answers before RAGAS faithfulness, and add a citation metric. This is the right long-term setup, but it's the most to build.
 3. Remove the citation instruction for the MVP, and do option 2 later.
+4. Do option 2 now, but leave the citation metric until later.
 
 **Evidence**
-In early end-to-end tests with the citation instruction, the model cited the correct source and page (`evaluation.md`, test case 2).
+In early end-to-end tests with the citation instruction, the model cited the correct source and page (`evaluation.md`, test case 2). The judge alignment ratings don't need redoing under any option: the alignment samples store answers exactly as the judge receives them, which is without citations if citations are removed before RAGAS.
 
 **Decision**
-I will use option 3. The prompt no longer asks for citations. `_format_context` still numbers the extracts and gives their source and page, so adding citations back only needs a prompt change. Later, I will:
-1. Add the citation instruction back to the prompt (e.g. "cite every fact as `[i]` and end with a list of sources"). I could also consider adding `sources` as a field to be returned separately from the answer text.
-2. Remove citation markers and the sources list from answers before passing them to RAGAS faithfulness, keeping the full answer in the run file.
-3. Add a citation metric that checks each `[i]` against the extracts, e.g. that it comes from the right medicine's leaflet and contains the cited fact.
+I will use option 4.
+- **Prompt:** the model writes only inline markers that refer to the numbered extracts, e.g. `[2]` or `[1][3]`, and is told not to write a sources list or cite the refusal sentence. The prompt includes a short example, since small models follow examples more reliably than descriptions.
+- **Sources list:** built in code (`format_sources` in `generation.py`) from the metadata of the cited extracts, as `[i] <Medicine> leaflet, page <n>, section "<heading>"`. The model can only get the number wrong, not the file name or page. The page is where the section starts, since Docling records one page per section.
+- **RAGAS:** `strip_citations` removes the `[i]` markers before faithfulness is scored. The run file keeps the full answer. New judge alignment samples also store the stripped answer.
+- **Run files:** the system prompt and human template now live in `GenerationConfig`, so every run file records the exact prompt that produced its answers.
+- **API:** `/query` returns only the cited sources, each with the `index` of its `[i]` marker.
+
+Later, I will add a citation metric that checks each `[i]` against the extracts: that it refers to an extract that exists, comes from the right medicine's leaflet, and contains the expected evidence.
 
 **Consequences**
-- Positive: faithfulness scores aren't affected by citations the judge can't verify, and the MVP has less to build and check.
-- Negative: answers don't cite their sources, which falls short of the project goal and makes answers harder to check against the leaflet. When citations are added back, the prompt change may also change other metrics, so results won't be directly comparable with the baseline. Removing citations before RAGAS will depend on the model following the citation format; any citation the function misses will still be scored as an unsupported statement.
-- Revisit if: the MVP works end-to-end, I move to the revised prompt in `prompts.md`, or answers are going to be shown to users.
+- Positive: answers cite their sources, which enables the user to verify them. Faithfulness scores aren't affected by citations the judge can't verify. Source lists can't contain miscopied file names or pages. Later runs are comparable with each other, because the prompt already includes citations.
+- Negative: the existing baseline used the prompt without citations, so it isn't directly comparable with later runs, and I need a new baseline run. Citations go unchecked until the citation metric exists, so a citation to the wrong extract or the wrong medicine's leaflet won't show up in any metric. Removing citations before RAGAS depends on the model using the `[i]` format; any other format it uses will still be scored as an unsupported statement.
+- Revisit if: the new run shows the model drifting from the `[i]` format (update `strip_citations`), answers are going to be shown to users (build the citation metric first), or I move to the revised prompt in `prompts.md`.
