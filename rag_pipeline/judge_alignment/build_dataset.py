@@ -13,7 +13,10 @@ from pathlib import Path
 import yaml
 
 from rag_pipeline.generation import strip_citations
-from rag_pipeline.judge_alignment.dataset import DEFAULT_ALIGNMENT_SET_PATH
+from rag_pipeline.judge_alignment.dataset import (
+    DEFAULT_ALIGNMENT_SET_PATH,
+    dump_samples,
+)
 from rag_pipeline.refusal_metrics import validate_refusal_labels
 from rag_pipeline.run_evaluation import load_run
 
@@ -23,7 +26,7 @@ log = logging.getLogger(__name__)
 HEADER = """\
 # Judge alignment dataset (see docs/llm_judge_alignment.md and ADR 006)
 #
-# Original samples built from results/run_baseline.json.
+# Original samples built from results/run_{label}.json.
 #
 # Fields:
 #   id               Unique, stable ID (a001, a002, ...).
@@ -64,32 +67,6 @@ def record_to_sample(record: dict, sample_id: str) -> dict:
     }
 
 
-class _BlockStyleDumper(yaml.SafeDumper):
-    """Writes multi-line strings as `|` blocks so answers and chunks stay readable."""
-
-
-def _represent_str(dumper: yaml.SafeDumper, s: str) -> yaml.ScalarNode:
-    style = "|" if "\n" in s else None
-    return dumper.represent_scalar("tag:yaml.org,2002:str", s, style=style)
-
-
-_BlockStyleDumper.add_representer(str, _represent_str)
-
-
-def _dump(samples: list[dict]) -> str:
-    # Dump each sample separately so a blank line separates them in the file.
-    return "\n".join(
-        yaml.dump(
-            [s],
-            Dumper=_BlockStyleDumper,
-            sort_keys=False,
-            allow_unicode=True,
-            width=float("inf"),  # don't wrap long lines
-        )
-        for s in samples
-    )
-
-
 def write_alignment_set(samples: list[dict], path: Path, label: str) -> None:
     if path.exists():
         with open(path) as f:
@@ -99,7 +76,7 @@ def write_alignment_set(samples: list[dict], path: Path, label: str) -> None:
                     "Delete it or empty it first if you really want to rebuild it."
                 )
     header = HEADER.format(label=label, created=date.today().isoformat())
-    path.write_text(header + "\n" + _dump(samples))
+    path.write_text(header + "\n" + dump_samples(samples))
 
 
 def main() -> None:

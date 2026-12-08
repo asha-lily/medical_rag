@@ -59,7 +59,7 @@ For each sample, I need to record the following information in `data/judge_align
 - notes
 
 I can automate producing these samples from the ground truth samples, then manually add my rating afterwards:
-- load `results/run_baseline.json`
+- load `results/run_citations.json`
 - discard samples that don't have both `answerable: true` and `refusal: false`
 - convert each of the remaining samples to the alignment ground truth format and write to `judge_alignment_dataset.yaml`
 
@@ -73,14 +73,16 @@ I've now labelled all 8 samples taken from the ground truth dataset (i.e the one
 - `minor_unsupported`: 0 samples
 - `major_unsupported`: 1 sample
 
-One idea for generating more samples is that, for a given question, I can adjust the answer to give a different rating. For each question, we can repeat this so that we have one answer from each category. In evaluation we can then check that the judge ranks the fully supported answer highest and the major unsupported answer the lowest.
+One idea for generating more samples is that, for a given question, I can adjust the answer to give a different rating. For each question, we can repeat this so that we have one answer from each category. In evaluation we can then check that the judge ranks the fully supported answer highest and the major unsupported answer the lowest. The `perturbation` field in the ground truth samples was designed to record the choice of adjustment.
 
 However, answers for the same question are not independent samples, so we should only use the original answer when calculating confidence intervals.
+
+I asked Claude to generate an interactive streamlit app to make labelling easier and more visual. I used this to label adjusted (perturbed) versions of the 8 existing samples. See `rag_pipeline/judge_alignment/label_app.py`. Now, I have 8 samples for each of the 3 categories.
 
 
 ### 3. Write a module to score the dataset with a specific judge
 
-Currently, `run_evaluation.py` scores a pipeline run with the judge set in `config.py`. I need the judge to score my fixed, labelled dataset, and I need to record it's reasoning so that I can investigate disagreements between my scores and the judge's. Therefore I'll add a new module `rag_pipeline/run_judge_alignment.py` to do this.
+Currently, `run_evaluation.py` scores a pipeline run with the judge set in `config.py`. I need the judge to score my fixed, labelled dataset, and I need to record it's reasoning so that I can investigate disagreements between my scores and the judge's. Therefore I'll add a new module `rag_pipeline/judge_alignment/run.py` to do this.
 
 ### 4. Measure alignment between the human and LLM judge scores
 

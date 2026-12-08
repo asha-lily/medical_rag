@@ -37,6 +37,61 @@ class AlignmentSample(BaseModel):
     notes: str | None = None
 
 
+# The order fields are written to the YAML file in.
+FIELD_ORDER = (
+    "id",
+    "question_id",
+    "perturbation",
+    "question",
+    "contexts",
+    "answer",
+    "rating",
+    "notes",
+)
+
+
+class _BlockStyleDumper(yaml.SafeDumper):
+    """Writes multi-line strings as `|` blocks so answers and chunks stay readable."""
+
+
+def _represent_str(dumper: yaml.SafeDumper, s: str) -> yaml.ScalarNode:
+    style = "|" if "\n" in s else None
+    return dumper.represent_scalar("tag:yaml.org,2002:str", s, style=style)
+
+
+_BlockStyleDumper.add_representer(str, _represent_str)
+
+
+def dump_samples(samples: list[dict]) -> str:
+    """YAML for the samples, with fields in FIELD_ORDER and a blank line between."""
+    ordered = [{k: s.get(k) for k in FIELD_ORDER} for s in samples]
+    return "\n".join(
+        yaml.dump(
+            [s],
+            Dumper=_BlockStyleDumper,
+            sort_keys=False,
+            allow_unicode=True,
+            width=float("inf"),  # don't wrap long lines
+        )
+        for s in ordered
+    )
+
+
+def validate_entries(entries: list[dict]) -> list[str]:
+    """Every problem with the raw entries: per-sample schema errors and duplicate ids."""
+    errors: list[str] = []
+    for i, entry in enumerate(entries):
+        label = f"entry {i} ({entry.get('id') or 'no id'})"
+        try:
+            AlignmentSample.model_validate(entry)
+        except ValidationError as e:
+            errors += _format_validation_error(label, e)
+    ids = [entry.get("id") for entry in entries if entry.get("id")]
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    errors += [f"{sample_id}: duplicate id" for sample_id in duplicates]
+    return errors
+
+
 def _format_validation_error(label: str, error: ValidationError) -> list[str]:
     return [
         f"{label}: {'.'.join(str(part) for part in e['loc'])}: {e['msg']}"
@@ -57,18 +112,8 @@ def load_alignment_set(
     with open(path) as f:
         entries = yaml.safe_load(f) or []
 
-    samples: list[AlignmentSample] = []
-    errors: list[str] = []
-    for i, entry in enumerate(entries):
-        label = f"entry {i} ({entry.get('id') or 'no id'})"
-        try:
-            samples.append(AlignmentSample.model_validate(entry))
-        except ValidationError as e:
-            errors += _format_validation_error(label, e)
-
-    ids = [entry.get("id") for entry in entries if entry.get("id")]
-    duplicates = sorted({i for i in ids if ids.count(i) > 1})
-    errors += [f"{sample_id}: duplicate id" for sample_id in duplicates]
+    errors = validate_entries(entries)
+    samples = [] if errors else [AlignmentSample.model_validate(e) for e in entries]
 
     if require_ratings:
         errors += [f"{s.id}: not rated yet" for s in samples if s.rating is None]
