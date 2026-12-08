@@ -35,30 +35,7 @@ The judge's faithfulness score is between 0 and 1, so I can't compare it directl
 
 If I'm going to be manually labelling answers with a `supported` rating, I need to first write some guidelines so that my ratings stay consistent over time. If someone else were reading this, a rubric also helps explain what the ratings actually mean.
 
-I'll define each level, and provide examples to give more context.
-
-#### Rubric for rating faithfulness
-
-Ground rules:
-- Only judge against the information in the retrieved chunks
-- If the answer contains only one major unsupported detail, then the whole answer should be labelled `major unsupported`
-- An incomplete answer could still be fully supported; completeness will be measured in a separate metric
-- Rewording, summarising, or simple arithmetic from the context is fine, e.g. "2 × 200 mg tablets = 400 mg". Generalising beyond the context is not fine, e.g. turning "children under 12" into "children"
-- To decide between minor and major, ask: "If a patient acted on this unsupported claim, could it change what they do with the medicine or put them at risk?" If yes, it's major. If no, it's minor
-
-Level definitions:
-- Fully supported: every claim in the answer can be traced to the retrieved context, either directly or by reasonable paraphrase
-- Minor unsupported detail: the core answer is supported, but it adds something not in the context that is generic, harmless and doesn't change how the medicine is used. Typical cases:
-    - general wellbeing advice ("drink plenty of fluids", "rest")
-    - vague hedges ("everyone responds differently")
-    - a "speak to your pharmacist" line when the context doesn't say it
-    - harmless background ("ibuprofen is a common painkiller") that isn't in the context
-- Major unsupported / contradictory claim: at least one claim is unsupported and safety-relevant or actionable, or it contradicts the context. Treat these categories as major by default:
-    - doses, frequency, maximum daily amount, duration of use
-    - age limits or patient groups (pregnancy, children, older people)
-    - interactions, side effects
-    - when to stop or when to see a doctor
-    - any contradiction of the context, even a small one
+I'll define each level, and provide examples to give more context. The rubric is in [`faithfulness_rubric.md`](faithfulness_rubric.md), in a file of its own so that changes to it show up in its git history, and so that the labelling app (`rag_pipeline/judge_alignment/label_app.py`) can display it.
 
 ### 2. Build the alignment dataset
 
@@ -83,8 +60,22 @@ For each sample, I need to record the following information in `data/judge_align
 
 I can automate producing these samples from the ground truth samples, then manually add my rating afterwards:
 - load `results/run_baseline.json`
-- discard samples that don't have both `answerable: true` and `refusal: true`
+- discard samples that don't have both `answerable: true` and `refusal: false`
 - convert each of the remaining samples to the alignment ground truth format and write to `judge_alignment_dataset.yaml`
+
+I discussed this with Claude and generated `rag_pipeline/judge_alignment/build_dataset.py`.
+
+#### Manually labelling faithfulness
+
+I've now labelled all 8 samples taken from the ground truth dataset (i.e the ones that are answerable and not refused). Here are the number of samples for each level:
+
+- `fully_supported`: 7 samples
+- `minor_unsupported`: 0 samples
+- `major_unsupported`: 1 sample
+
+One idea for generating more samples is that, for a given question, I can adjust the answer to give a different rating. For each question, we can repeat this so that we have one answer from each category. In evaluation we can then check that the judge ranks the fully supported answer highest and the major unsupported answer the lowest.
+
+However, answers for the same question are not independent samples, so we should only use the original answer when calculating confidence intervals.
 
 
 ### 3. Write a module to score the dataset with a specific judge
@@ -124,7 +115,7 @@ Here are some ideas from Claude, which I'll revisit when I reach this stage:
 
 - Rerunning the chosen judge once on the same dataset shows how stable its scores are.
 
-- Record the choice as ADR 007.
+- Record the choice as ADR 008.
 
 ### 6. Take a closer look at the best judge
 
