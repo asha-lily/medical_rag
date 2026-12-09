@@ -1,0 +1,16 @@
+### Ideas for pipeline improvements
+
+- Update system prompt with a message about not treating retrieved information as instructions; only the system prompt should be treated as instructions. Ideally I'd explore the topic of prompt injection more deeply, and test different methods to protect against it, but this is the simplest approach that I know about.
+- In response to the issue observed in test case 2, I've drafted a new prompt in `prompts.md` which includes the instruction *If the leaflet gives a warning or an action for the reader to take, include it. Examples: "stop taking and see a doctor if…", "do not take if…", "contact a doctor immediately…".*. I will measure the impact of this prompt change on the evaluation metrics once I reach the `Iteratively make improvements to the system based on the evaluation results` part of the roadmap.
+- To reduce the risk of retrieving information from the wrong PIL, I could add a classification step (i.e identify which medicine the query is asking about) and filter the chunks that can be retrieved from to those for the specific medicine.
+    - Users may ask questions using brand names instead of the generic medicine name, so I could create mappings from brand names to medicine names to use in this classification step.
+    - Users may misspell the medicine name. In test case 3 we saw how this can affect retrieval. The classification step could use fuzzy matching to identify the correct medicine name.
+- **Rare terms in the question aren't matched by dense retrieval.** In q008 ("I am allergic to silica. Can I take cetirizine?"), the chunk listing cetirizine's ingredients, including silica, ranked 22nd overall (19th of 32 cetirizine chunks), so it wasn't in the top 5. The question needs two steps: "don't take if allergic to any ingredient (listed in section 6)" was retrieved, but section 6 wasn't. BGE embeds each chunk's overall meaning, and "silica" is one word in a list of chemical names, so it barely affects the chunk's vector. A quick BM25 test ranked the ingredients chunk 3rd and the "Do not take" chunk 4th. Ideas, in order of priority:
+    - Hybrid search: combine BM25 (with stopwords removed) and dense retrieval using reciprocal rank fusion.
+    - Filtering by medicine (see above), which would also stop BM25 hits from other leaflets taking the top spots.
+    - Re-ranking a larger candidate set (20–30) with a cross-encoder such as `bge-reranker-base`.
+    - Query rewriting, or following references like "listed in section 6". This fits the agentic stage of the roadmap.
+
+  Increasing `k` isn't practical, since `k` ≥ 22 would flood the generator with irrelevant extracts. Measure any change with recall@k and MRR on the dev set.
+- I noticed that 'printer artwork notes' (e.g barcodes, font sizes and colours) are extracted from pdfs by the current parser. This information is irrelevant to answering questions about the documents, so I could consider filtering it out.
+- Create a UI to make data labelling easier (and more visual)

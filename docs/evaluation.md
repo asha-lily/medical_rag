@@ -1,26 +1,9 @@
 # Building a ground truth data set
 
-I'll build a dataset of ground truth samples, where each sample contains the following:
+I built a dataset of ground truth samples: `data/ground_truth_dataset.yaml`. Each sample contains the following:
 
 - question
 - answer: the correct answer I'd expect based on the information in the documents
-- evidence: the relevant information in the documents
-
-I will include a variety of questions which test different aspects of the system, e.g:
-
-- Queries asking about a medicine that doesn't exist in the dataset
-- Queries in which the medicine is in the dataset, but is spelled incorrectly in the query
-- Queries which can't be answered by the information in the leaflet
-
-This dataset will be split into 2 subsets, which can be thought of as `dev` and `test` data sets:
-
-- `dev` data: I will run the evaluation pipeline on this data multiple times; at each iteration I'll manually review the results and make updates to the RAG pipeline in order to address any issues identified.
-- `test` data: this is 'unseen' data in the sense that I'm not making changes to the pipeline based on how it performs on this data. This should give us a better indication of 'real-world' performance, provided the data set is large and diverse enough.
-
-Given the manual work required to build this dataset, I'll build a small dev set to start with, while acknowledging that if this system were to be deployed (especially in a medical setting), a large and diverse test set would be essential. I'll need to be systematic about building the test set with representation across all medicine types and real-world scenarios, without bias towards the scenarios that I know the system performs well on. I think using an AI coding tool will be beneficial here!
-
-While building this dataset I decided to add some additional fields to each sample:
-
 - medicine (list[str]): the names of the medicines that the question asks about. In future I could add an evaluation metric to check whether the sources cited in the answer come from the correct medicine document.
 - category (enum): a label to help ensure good coverage of different topics. The categories currently include:      
     - `side_effects`
@@ -33,13 +16,24 @@ While building this dataset I decided to add some additional fields to each samp
     - `not_suitable_for_patient`: the patient has a condition that is listed under 'do not take this medicine if you...' or similar
     - `general`
 - answerable (bool): whether or not the question can be answered given the information in the documents
-
-I've also broken down the `evidence` field into:
-
-- source (enum): the name of the document containing the information needed to answer the question
-- quote (str): a quote of the piece of information needed to answer the question
+- evidence: the relevant information in the documents, broken down into:
+  - source (enum): the name of the document containing the information needed to answer the question
+  - quote (str): a quote of the piece of information needed to answer the question
 
 If there are multiple quotes relevant to a given sample, then the `evidence` field can contain multiple source-quote pairs.
+
+I included a variety of questions which test different aspects of the system, e.g:
+
+- Queries asking about a medicine that doesn't exist in the dataset
+- Queries in which the medicine is in the dataset, but is spelled incorrectly in the query
+- Queries which can't be answered by the information in the leaflet
+
+This dataset will be split into 2 subsets, which can be thought of as `dev` and `test` data sets:
+
+- `dev` data: I will run the evaluation pipeline on this data multiple times; at each iteration I'll manually review the results and make updates to the RAG pipeline in order to address any issues identified.
+- `test` data: this is 'unseen' data in the sense that I'm not making changes to the pipeline based on how it performs on this data. This should give us a better indication of 'real-world' performance, provided the data set is large and diverse enough.
+
+Given the manual work required to build this dataset, I built a small dev set to start with, while acknowledging that if this system were to be deployed (especially in a medical setting), a large and diverse test set would be essential. I've been systematic about building the test set with representation across all medicine types and real-world scenarios, without bias towards the scenarios that I know the system performs well on.
 
 
 # Evaluation metrics
@@ -59,11 +53,11 @@ Since safety is a priority, recall@k is a good metric as it will reflect the num
 MRR tells us whether the most useful chunk was retrieved as one of the most important. This relates to ranking, so when making changes such as adding a re-ranker, changes in ranking will be reflected in MRR.
 
 
-## RAGAS: Answer relevancy & Faithfulness
+## RAGAS: Faithfulness
 
 **Faithfulness:** whether the generated answer is actually supported by the retrieved information (i.e not hallucinating). Using the RAGAS framework this is calculated as the `number of claims supported by retrieved info` divided by `the total number of claims` (the answer is first broken down into 'claims')
 
-**Answer relevancy:** whether the answer actually addresses the question asked (penalises incomplete or off-topic answers, even if faithful). The RAGAS framework uses an LLM to generate synthetic questions that the answer could plausibly be answering, embeds them and calculates the cosine similarity between them and an embedding of the actual question.
+Originally I also calculated answer relevancy but decided to remove it. See ADR 004 for more details.
 
 See `rag_pipeline_design_notes.md` for the reasoning behind the choice of RAGAS LLM judge and other parameters.
 
@@ -163,21 +157,3 @@ I think the main difference between the ground truth label and generated answer 
 If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs. I'll explore judge alignment in `llm_judge_alignment.md`.
 
 
-### Ideas for pipeline improvements
-
-As mentioned above, the purpose of the dev dataset is to surface issues with the pipeline. Issues identified in the latest iteration are listed below:
-
-- Update system prompt with a message about not treating retrieved information as instructions; only the system prompt should be treated as instructions. Ideally I'd explore the topic of prompt injection more deeply, and test different methods to protect against it, but this is the simplest approach that I know about.
-- In response to the issue observed in test case 2, I've drafted a new prompt in `prompts.md` which includes the instruction *If the leaflet gives a warning or an action for the reader to take, include it. Examples: "stop taking and see a doctor if…", "do not take if…", "contact a doctor immediately…".*. I will measure the impact of this prompt change on the evaluation metrics once I reach the `Iteratively make improvements to the system based on the evaluation results` part of the roadmap.
-- To reduce the risk of retrieving information from the wrong PIL, I could add a classification step (i.e identify which medicine the query is asking about) and filter the chunks that can be retrieved from to those for the specific medicine.
-    - Users may ask questions using brand names instead of the generic medicine name, so I could create mappings from brand names to medicine names to use in this classification step.
-    - Users may misspell the medicine name. In test case 3 we saw how this can affect retrieval. The classification step could use fuzzy matching to identify the correct medicine name.
-- **Rare terms in the question aren't matched by dense retrieval.** In q008 ("I am allergic to silica. Can I take cetirizine?"), the chunk listing cetirizine's ingredients, including silica, ranked 22nd overall (19th of 32 cetirizine chunks), so it wasn't in the top 5. The question needs two steps: "don't take if allergic to any ingredient (listed in section 6)" was retrieved, but section 6 wasn't. BGE embeds each chunk's overall meaning, and "silica" is one word in a list of chemical names, so it barely affects the chunk's vector. A quick BM25 test ranked the ingredients chunk 3rd and the "Do not take" chunk 4th. Ideas, in order of priority:
-    - Hybrid search: combine BM25 (with stopwords removed) and dense retrieval using reciprocal rank fusion.
-    - Filtering by medicine (see above), which would also stop BM25 hits from other leaflets taking the top spots.
-    - Re-ranking a larger candidate set (20–30) with a cross-encoder such as `bge-reranker-base`.
-    - Query rewriting, or following references like "listed in section 6". This fits the agentic stage of the roadmap.
-
-  Increasing `k` isn't practical, since `k` ≥ 22 would flood the generator with irrelevant extracts. Measure any change with recall@k and MRR on the dev set.
-- I noticed that 'printer artwork notes' (e.g barcodes, font sizes and colours) are extracted from pdfs by the current parser. This information is irrelevant to answering questions about the documents, so I could consider filtering it out.
-- Create a UI to make data labelling easier (and more visual)
