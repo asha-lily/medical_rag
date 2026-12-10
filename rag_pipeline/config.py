@@ -1,10 +1,23 @@
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
+RESULTS_DIR = _PROJECT_ROOT / "results"
+ALIGNMENT_RESULTS_DIR = RESULTS_DIR / "judge_alignment"
+
 ReasoningSetting = bool | Literal["low", "medium", "high"] | None
+
+
+def judge_file_name(judge_model: str) -> str:
+    """A judge's model name made safe for use in a file name.
+
+    Ollama names contain ':' and can contain '/', so anything outside
+    [A-Za-z0-9._-] is replaced with '-' (e.g. qwen3:8b -> qwen3-8b).
+    """
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", judge_model)
 
 
 @dataclass

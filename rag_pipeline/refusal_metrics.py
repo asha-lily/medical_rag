@@ -1,15 +1,6 @@
 import pandas as pd
 
-
-def validate_refusal_labels(run: dict) -> None:
-    """Raise if any record's `refusal` label is missing or not true/false."""
-    bad = [
-        rec["id"] for rec in run["records"] if not isinstance(rec.get("refusal"), bool)
-    ]
-    if bad:
-        raise ValueError(
-            f"`refusal` must be true or false; missing or invalid for: {', '.join(bad)}"
-        )
+from rag_pipeline.eval_run import EvalRun
 
 
 def _outcome(answerable: bool, refusal: bool) -> str:
@@ -22,20 +13,21 @@ def _rate(numerator: int, denominator: int) -> float | None:
     return numerator / denominator if denominator else None
 
 
-def score_refusals(run: dict) -> tuple[pd.DataFrame, dict]:
+def score_refusals(run: EvalRun) -> tuple[pd.DataFrame, dict]:
     """Per-question refusal outcomes, plus refusal / missed / false refusal rates.
 
-    Expects validated labels (see `validate_refusal_labels`).
+    Raises ValueError if any record's refusal label is missing.
     """
+    run.require_refusal_labels()
     rows = [
         {
-            "id": rec["id"],
-            "category": rec["category"],
-            "answerable": rec["answerable"],
-            "refusal": rec["refusal"],
-            "outcome": _outcome(rec["answerable"], rec["refusal"]),
+            "id": rec.id,
+            "category": rec.category,
+            "answerable": rec.answerable,
+            "refusal": rec.refusal,
+            "outcome": _outcome(rec.answerable, rec.refusal),
         }
-        for rec in run["records"]
+        for rec in run.records
     ]
     df = pd.DataFrame(
         rows, columns=["id", "category", "answerable", "refusal", "outcome"]

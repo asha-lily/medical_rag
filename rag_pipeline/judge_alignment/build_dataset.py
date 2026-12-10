@@ -12,13 +12,12 @@ from pathlib import Path
 
 import yaml
 
+from rag_pipeline.eval_run import EvalRecord, load_eval_run
 from rag_pipeline.generation import strip_citations
 from rag_pipeline.judge_alignment.dataset import (
     DEFAULT_ALIGNMENT_SET_PATH,
     dump_samples,
 )
-from rag_pipeline.refusal_metrics import validate_refusal_labels
-from rag_pipeline.run_evaluation import load_run
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 log = logging.getLogger(__name__)
@@ -40,28 +39,24 @@ HEADER = """\
 #   answer           The answer to rate.
 #   rating           My rubric label: fully_supported | minor_unsupported |
 #                    major_unsupported.
+#   unsupported_claims  For minor and major answers, the unsupported text,
+#                    copied word for word from the answer. null otherwise.
 #   notes            Optional free text.
 """
 
 
-def select_answered(run: dict) -> list[dict]:
-    """Records that faithfulness can be computed on: answerable and answered."""
-    validate_refusal_labels(run)
-    return [r for r in run["records"] if r["answerable"] and not r["refusal"]]
-
-
-def record_to_sample(record: dict, sample_id: str) -> dict:
+def record_to_sample(record: EvalRecord, sample_id: str) -> dict:
     return {
         "id": sample_id,
-        "question_id": record["id"],
+        "question_id": record.id,
         "perturbation": None,
-        "question": record["question"],
+        "question": record.question,
         "contexts": [
-            {"chunk_id": d["metadata"]["chunk_id"], "text": d["page_content"]}
-            for d in record["docs"]
+            {"chunk_id": d.metadata["chunk_id"], "text": d.page_content}
+            for d in record.docs
         ],
         # Stored as the judge receives it: score_ragas strips [i] markers.
-        "answer": strip_citations(record["answer"]),
+        "answer": strip_citations(record.answer),
         "rating": None,
         "notes": None,
     }
@@ -87,14 +82,13 @@ def main() -> None:
     parser.add_argument("--output", type=Path, default=DEFAULT_ALIGNMENT_SET_PATH)
     args = parser.parse_args()
 
-    run = load_run(args.from_run)
-    records = select_answered(run)
+    records = load_eval_run(args.from_run).answered_records()
     samples = [record_to_sample(r, f"a{i:03d}") for i, r in enumerate(records, 1)]
     write_alignment_set(samples, args.output, args.from_run)
     log.info(
         "Wrote %d original samples (%s) to %s",
         len(samples),
-        ", ".join(r["id"] for r in records),
+        ", ".join(r.id for r in records),
         args.output,
     )
 

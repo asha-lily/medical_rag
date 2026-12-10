@@ -25,7 +25,7 @@ class _LogTokenCounts(BaseCallbackHandler):
         )
 
 
-def _make_ragas_llm(config: RAGASConfig) -> LangchainLLMWrapper:
+def make_ragas_llm(config: RAGASConfig) -> LangchainLLMWrapper:
     """Wrap a Langchain chat Ollama model in a RAGAS LLM interface."""
     return LangchainLLMWrapper(
         ChatOllama(
@@ -41,7 +41,7 @@ def _make_ragas_llm(config: RAGASConfig) -> LangchainLLMWrapper:
 
 def _build_metrics(ragas_config: RAGASConfig) -> list:
     """Return RAGAS metrics configured to use the local Ollama judge."""
-    return [Faithfulness(llm=_make_ragas_llm(ragas_config))]
+    return [Faithfulness(llm=make_ragas_llm(ragas_config))]
 
 
 def require_ollama_model(model_name: str) -> None:

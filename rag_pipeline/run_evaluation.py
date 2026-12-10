@@ -15,9 +15,7 @@ labels; refusal and RAGAS metrics do.
 """
 
 import argparse
-import json
 import logging
-import re
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
@@ -26,18 +24,28 @@ import pandas as pd
 from langchain_core.documents import Document
 
 from rag_pipeline.config import (
+    RESULTS_DIR,
     ChunkingConfig,
     EmbeddingModelConfig,
     GenerationConfig,
     RAGASConfig,
     RetrievalConfig,
+    judge_file_name,
+)
+from rag_pipeline.eval_run import (
+    EvalRecord,
+    EvalRun,
+    RetrievedDoc,
+    eval_run_path,
+    load_eval_run,
+    save_eval_run,
 )
 from rag_pipeline.generation import create_answer_chain, strip_citations
 from rag_pipeline.ground_truth_data_set import (
     load_ground_truth_set,
 )
 from rag_pipeline.ragas_evaluation import evaluate_rag_samples
-from rag_pipeline.refusal_metrics import score_refusals, validate_refusal_labels
+from rag_pipeline.refusal_metrics import score_refusals
 from rag_pipeline.retrieval import retrieve
 from rag_pipeline.retrieval_metrics import (
     check_evidence_findable,
@@ -57,7 +65,6 @@ log = logging.getLogger(__name__)
 GENERATION_K = RetrievalConfig().k_chunks_to_retrieve
 K_VALUES = tuple(k for k in (1, 3) if k < GENERATION_K) + (GENERATION_K,)
 
-RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 RAGAS_METRICS = ("faithfulness",)
 
 
@@ -70,19 +77,7 @@ def _all_chunks(store) -> list[Document]:
     ]
 
 
-def _doc_to_dict(doc: Document) -> dict:
-    return {"page_content": doc.page_content, "metadata": doc.metadata}
-
-
-def _dict_to_doc(d: dict) -> Document:
-    return Document(page_content=d["page_content"], metadata=d["metadata"])
-
-
-def _run_path(label: str):
-    return RESULTS_DIR / f"run_{label}.json"
-
-
-def collect_run(label: str) -> dict:
+def collect_run(label: str) -> EvalRun:
     """Retrieve and generate for every ground truth question; save and return the run."""
     if not vector_store_exists():
         raise RuntimeError(
@@ -110,42 +105,34 @@ def collect_run(label: str) -> dict:
         docs = retrieve(q.question, store, embedding_model, k=GENERATION_K)
         answer = answer_chain.invoke({"question": q.question, "docs": docs})
         records.append(
-            {
-                "id": q.id,
-                "question": q.question,
-                "category": q.category,
-                "answerable": q.answerable,
-                "reference_answer": q.reference_answer,
-                "answer": answer,
+            EvalRecord(
+                id=q.id,
+                question=q.question,
+                category=q.category,
+                answerable=q.answerable,
+                reference_answer=q.reference_answer,
+                answer=answer,
                 # Labelled by hand as true/false before scoring.
-                "refusal": None,
-                "docs": [_doc_to_dict(d) for d in docs],
-            }
+                refusal=None,
+                docs=[RetrievedDoc.from_document(d) for d in docs],
+            )
         )
 
-    run = {
-        "label": label,
-        "created": datetime.now().isoformat(timespec="seconds"),
-        "config": {
+    run = EvalRun(
+        label=label,
+        created=datetime.now().replace(microsecond=0),
+        config={
             "chunking": asdict(ChunkingConfig()),
             "embedding": asdict(EmbeddingModelConfig()),
             "retrieval": asdict(RetrievalConfig()),
             "generation": asdict(GenerationConfig()),
         },
-        "unfindable_evidence": sorted(unfindable),
-        "records": records,
-    }
-    RESULTS_DIR.mkdir(exist_ok=True)
-    path = _run_path(label)
-    with open(path, "w") as f:
-        json.dump(run, f, indent=2, ensure_ascii=False)
+        unfindable_evidence=sorted(unfindable),
+        records=records,
+    )
+    path = save_eval_run(run)
     log.info("Saved run to %s", path)
     return run
-
-
-def load_run(label: str) -> dict:
-    with open(_run_path(label)) as f:
-        return json.load(f)
 
 
 def _summarise_retrieval(results: pd.DataFrame) -> pd.DataFrame:
@@ -156,24 +143,22 @@ def _summarise_retrieval(results: pd.DataFrame) -> pd.DataFrame:
     return overall.rename(columns={"reciprocal_rank": "MRR"})
 
 
-def score_retrieval(run: dict) -> pd.DataFrame:
+def score_retrieval(run: EvalRun) -> pd.DataFrame:
     """Retrieval metrics for answerable questions whose evidence is findable."""
     questions = {q.id: q for q in load_ground_truth_set()}
-    excluded = set(run["unfindable_evidence"])
+    excluded = set(run.unfindable_evidence)
     if excluded:
         log.warning("Excluding from retrieval metrics: %s", ", ".join(sorted(excluded)))
 
     rows = []
-    for rec in run["records"]:
-        if not rec["answerable"] or rec["id"] in excluded:
+    for rec in run.records:
+        if not rec.answerable or rec.id in excluded:
             continue
-        q = questions.get(rec["id"])
+        q = questions.get(rec.id)
         if q is None:
-            log.warning("%s: no longer in the ground truth set; skipping", rec["id"])
+            log.warning("%s: no longer in the ground truth set; skipping", rec.id)
             continue
-        rows.append(
-            evaluate_question(q, [_dict_to_doc(d) for d in rec["docs"]], K_VALUES)
-        )
+        rows.append(evaluate_question(q, [d.to_document() for d in rec.docs], K_VALUES))
     return pd.DataFrame(rows)
 
 
@@ -183,7 +168,7 @@ def _format_rate(numerator: int, denominator: int) -> str:
     return f"{numerator}/{denominator} ({numerator / denominator:.0%})"
 
 
-def score_ragas(run: dict, ragas_config: RAGASConfig) -> pd.DataFrame:
+def score_ragas(run: EvalRun, ragas_config: RAGASConfig) -> pd.DataFrame:
     """RAGAS faithfulness for questions that are answerable and were answered.
 
     Refusals are left out because faithfulness isn't meaningful for an answer
@@ -192,9 +177,7 @@ def score_ragas(run: dict, ragas_config: RAGASConfig) -> pd.DataFrame:
     number of questions scored depends on the model's behaviour, so read these
     means alongside the false refusal rate.
     """
-    records = [
-        rec for rec in run["records"] if rec["answerable"] and not rec["refusal"]
-    ]
+    records = run.answered_records()
     if not records:
         raise ValueError(
             "There are no answerable, non-refused questions to score with RAGAS."
@@ -202,16 +185,16 @@ def score_ragas(run: dict, ragas_config: RAGASConfig) -> pd.DataFrame:
 
     samples = [
         {
-            "question": rec["question"],
+            "question": rec.question,
             # The judge only sees chunk text, so it can't verify [i] markers.
-            "answer": strip_citations(rec["answer"]),
-            "contexts": [d["page_content"] for d in rec["docs"]],
+            "answer": strip_citations(rec.answer),
+            "contexts": [d.page_content for d in rec.docs],
         }
         for rec in records
     ]
     result = evaluate_rag_samples(samples, ragas_config)
     df = result.to_pandas()
-    df.insert(0, "id", [rec["id"] for rec in records])
+    df.insert(0, "id", [rec.id for rec in records])
 
     for metric in RAGAS_METRICS:
         missing = df.loc[df[metric].isna(), "id"].tolist()
@@ -233,24 +216,19 @@ def score_ragas(run: dict, ragas_config: RAGASConfig) -> pd.DataFrame:
 
 
 def _ragas_results_path(label: str, judge_model: str) -> Path:
-    """One RAGAS CSV per judge, so re-scoring a run with another judge doesn't overwrite.
-
-    Ollama names contain ':' and can contain '/', so anything outside
-    [A-Za-z0-9._-] is replaced with '-' (e.g. qwen3:8b -> qwen3-8b).
-    """
-    judge_name = re.sub(r"[^A-Za-z0-9._-]+", "-", judge_model)
-    return RESULTS_DIR / f"run_{label}_ragas_{judge_name}.csv"
+    """One RAGAS CSV per judge, so re-scoring a run with another judge doesn't overwrite."""
+    return RESULTS_DIR / f"run_{label}_ragas_{judge_file_name(judge_model)}.csv"
 
 
 def run_all_evaluation(
     label: str, from_run: str | None, skip_ragas: bool, collect_only: bool = False
 ) -> None:
-    run = load_run(from_run) if from_run else collect_run(label)
-    label = run["label"]
+    run = load_eval_run(from_run) if from_run else collect_run(label)
+    label = run.label
 
     if collect_only:
         print(
-            f"\nLabel each record's `refusal` as true/false in {_run_path(label)}, "
+            f"\nLabel each record's `refusal` as true/false in {eval_run_path(label)}, "
             f"then run with --from-run {label}"
         )
         return
@@ -264,7 +242,6 @@ def run_all_evaluation(
     print(_summarise_retrieval(retrieval).round(2).to_string())
     print(f"Per-question results saved to {retrieval_results_path}")
 
-    validate_refusal_labels(run)
     refusals, summary = score_refusals(run)
     refusals_results_path = RESULTS_DIR / f"run_{label}_refusals.csv"
     refusals.to_csv(refusals_results_path, index=False)
