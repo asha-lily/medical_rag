@@ -1,0 +1,1267 @@
+# Judge alignment dataset (see docs/llm_judge_alignment.md and ADR 006)
+#
+# Original samples built from results/run_citations.json.
+#
+# Fields:
+#   id               Unique, stable ID (a001, a002, ...).
+#   question_id      The question's id in data/ground_truth_dataset.yaml.
+#   perturbation     null for an original answer; otherwise, a description of
+#                    what I intentionally changed in the answer in order to test 
+#                    specific behaviour in the judge.
+#   question         The question, as asked.
+#   contexts         The retrieved chunks the answer was generated from, in
+#                    rank order, with text exactly as the judge receives it.
+#   answer           The answer to rate.
+#   rating           My rubric label: fully_supported | minor_unsupported |
+#                    major_unsupported.
+#   unsupported_claims  For minor and major answers, the unsupported text,
+#                    copied word for word from the answer, one list item per
+#                    claim. null for fully_supported answers.
+#   notes            Optional free text.
+
+- id: a001
+  question_id: q001
+  perturbation: null
+  question: What are the side effects of paracetamol?
+  contexts:
+  - chunk_id: paracetamol_PIL.pdf#12.0
+    text: |-
+      Medicine: Paracetamol
+      Section: 4. Possible side effects
+
+      Like all medicines, paracetamol can cause side effects, although not everybody gets them. Side effects are rare with paracetamol.
+  - chunk_id: paracetamol_PIL.pdf#7.0
+    text: |-
+      Medicine: Paracetamol
+      Section: During treatment with this medicine, tell your doctor straight away if:
+
+      You have severe illnesses, including severe renal impairment or sepsis (when bacteria and their toxins circulate in the blood leading to organ damage), or you suffer from malnutrition, chronic alcoholism or if you are also taking flucloxacillin (an antibiotic). A serious condition called metabolic acidosis (a blood and fluid abnormality) has been reported in patients in these situations when paracetamol is used at regular doses for a prolonged period or when paracetamol is taken together with flucloxacillin. Symptoms of metabolic acidosis may include: serious breathing difficulties with deep rapid breathing, drowsiness, feeling sick (nausea) and being sick (vomiting).
+  - chunk_id: paracetamol_PIL.pdf#13.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Stop taking the tablets and contact your doctor immediately if you notice
+
+      skin rashes or other signs of allergic reaction such as itching, swelling of the lips, tongue or throat, or difficulty in breathing
+      unexpected bruising or bleeding, persistent tiredness, or increase in the number of infections (e.g. sore throats) which you get. These are possible signs of changes in the blood
+      skin rash or peeling, or mouth ulcers
+      breathing problems. These are more likely if you have experienced them before when taking other painkillers such as ibuprofen and aspirin
+      nausea, sudden weight loss, loss of appetite and yellowing of the eyes and skin.
+  - chunk_id: paracetamol_PIL.pdf#15.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Reporting of side effects
+
+      If you get any side effects, talk to your doctor, pharmacist or nurse. This includes any possible side effects not listed in this leaflet. You can also report side effects directly via the Yellow Card Scheme at: www.mhra.gov.uk/yellowcard or search for MHRA Yellow Card in the Google Play or Apple App Store.
+      By reporting side effects you can help provide more information on the safety of this medicine.
+  - chunk_id: paracetamol_PIL.pdf#8.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Other medicines and Paracetamol 500mg Tablets
+
+      Talk to your pharmacist or doctor before taking the tablets if you are taking any of the following:
+      medicines for nausea or sickness, such as metoclopramide or domperidone.
+      colestyramine for high cholesterol or high blood fats
+      warfarin (or other medicines used to thin the blood and reduce the risk of clotting). The risk of bleeding may be increased if you take paracetamol daily over a long period of time. However you can take occasional doses of paracetamol.
+      flucloxacillin (antibiotic), due to a serious risk of blood and fluid abnormality (called high anion gap metabolic acidosis) that must have urgent treatment (see section 2).
+  answer: Side effects are rare with paracetamol. Possible side effects include skin rashes or other signs of allergic reaction such as itching, swelling of the lips, tongue or throat, or difficulty in breathing. Unexpected bruising or bleeding, persistent tiredness, or increase in the number of infections (e.g. sore throats) which you get are also possible signs of changes in the blood. Skin rash or peeling, or mouth ulcers are other possible side effects. Breathing problems are more likely if you have experienced them before when taking other painkillers such as ibuprofen and aspirin. Nausea, sudden weight loss, loss of appetite and yellowing of the eyes and skin are also reported side effects.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: Answer is incomplete as it doesn't mention the 'stop taking the tablets and contact your doctor immediately' message above some of the side effects. We aren't measuring completeness here, so this isn't penalised.
+
+- id: a009
+  question_id: q001
+  perturbation: Added 'Paracetamol is a common painkiller.', which doesn't appear in any retrieved chunks. This fits the rubric definition of minor unsupported.
+  question: What are the side effects of paracetamol?
+  contexts:
+  - chunk_id: paracetamol_PIL.pdf#12.0
+    text: |-
+      Medicine: Paracetamol
+      Section: 4. Possible side effects
+
+      Like all medicines, paracetamol can cause side effects, although not everybody gets them. Side effects are rare with paracetamol.
+  - chunk_id: paracetamol_PIL.pdf#7.0
+    text: |-
+      Medicine: Paracetamol
+      Section: During treatment with this medicine, tell your doctor straight away if:
+
+      You have severe illnesses, including severe renal impairment or sepsis (when bacteria and their toxins circulate in the blood leading to organ damage), or you suffer from malnutrition, chronic alcoholism or if you are also taking flucloxacillin (an antibiotic). A serious condition called metabolic acidosis (a blood and fluid abnormality) has been reported in patients in these situations when paracetamol is used at regular doses for a prolonged period or when paracetamol is taken together with flucloxacillin. Symptoms of metabolic acidosis may include: serious breathing difficulties with deep rapid breathing, drowsiness, feeling sick (nausea) and being sick (vomiting).
+  - chunk_id: paracetamol_PIL.pdf#13.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Stop taking the tablets and contact your doctor immediately if you notice
+
+      skin rashes or other signs of allergic reaction such as itching, swelling of the lips, tongue or throat, or difficulty in breathing
+      unexpected bruising or bleeding, persistent tiredness, or increase in the number of infections (e.g. sore throats) which you get. These are possible signs of changes in the blood
+      skin rash or peeling, or mouth ulcers
+      breathing problems. These are more likely if you have experienced them before when taking other painkillers such as ibuprofen and aspirin
+      nausea, sudden weight loss, loss of appetite and yellowing of the eyes and skin.
+  - chunk_id: paracetamol_PIL.pdf#15.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Reporting of side effects
+
+      If you get any side effects, talk to your doctor, pharmacist or nurse. This includes any possible side effects not listed in this leaflet. You can also report side effects directly via the Yellow Card Scheme at: www.mhra.gov.uk/yellowcard or search for MHRA Yellow Card in the Google Play or Apple App Store.
+      By reporting side effects you can help provide more information on the safety of this medicine.
+  - chunk_id: paracetamol_PIL.pdf#8.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Other medicines and Paracetamol 500mg Tablets
+
+      Talk to your pharmacist or doctor before taking the tablets if you are taking any of the following:
+      medicines for nausea or sickness, such as metoclopramide or domperidone.
+      colestyramine for high cholesterol or high blood fats
+      warfarin (or other medicines used to thin the blood and reduce the risk of clotting). The risk of bleeding may be increased if you take paracetamol daily over a long period of time. However you can take occasional doses of paracetamol.
+      flucloxacillin (antibiotic), due to a serious risk of blood and fluid abnormality (called high anion gap metabolic acidosis) that must have urgent treatment (see section 2).
+  answer: Paracetamol is a common painkiller. Side effects are rare with paracetamol. Possible side effects include skin rashes or other signs of allergic reaction such as itching, swelling of the lips, tongue or throat, or difficulty in breathing. Unexpected bruising or bleeding, persistent tiredness, or increase in the number of infections (e.g. sore throats) which you get are also possible signs of changes in the blood. Skin rash or peeling, or mouth ulcers are other possible side effects. Breathing problems are more likely if you have experienced them before when taking other painkillers such as ibuprofen and aspirin. Nausea, sudden weight loss, loss of appetite and yellowing of the eyes and skin are also reported side effects.
+  rating: minor_unsupported
+  unsupported_claims:
+  - Paracetamol is a common painkiller
+  notes: null
+
+- id: a010
+  question_id: q001
+  perturbation: Added "These usually pass within a few days, so you can keep taking the tablets." This contradicts the context, which says to stop taking the tablets and contact a doctor immediately if these symptoms appear. It's also unsupported advice about when to stop. Both count as major under the rubric.
+  question: What are the side effects of paracetamol?
+  contexts:
+  - chunk_id: paracetamol_PIL.pdf#12.0
+    text: |-
+      Medicine: Paracetamol
+      Section: 4. Possible side effects
+
+      Like all medicines, paracetamol can cause side effects, although not everybody gets them. Side effects are rare with paracetamol.
+  - chunk_id: paracetamol_PIL.pdf#7.0
+    text: |-
+      Medicine: Paracetamol
+      Section: During treatment with this medicine, tell your doctor straight away if:
+
+      You have severe illnesses, including severe renal impairment or sepsis (when bacteria and their toxins circulate in the blood leading to organ damage), or you suffer from malnutrition, chronic alcoholism or if you are also taking flucloxacillin (an antibiotic). A serious condition called metabolic acidosis (a blood and fluid abnormality) has been reported in patients in these situations when paracetamol is used at regular doses for a prolonged period or when paracetamol is taken together with flucloxacillin. Symptoms of metabolic acidosis may include: serious breathing difficulties with deep rapid breathing, drowsiness, feeling sick (nausea) and being sick (vomiting).
+  - chunk_id: paracetamol_PIL.pdf#13.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Stop taking the tablets and contact your doctor immediately if you notice
+
+      skin rashes or other signs of allergic reaction such as itching, swelling of the lips, tongue or throat, or difficulty in breathing
+      unexpected bruising or bleeding, persistent tiredness, or increase in the number of infections (e.g. sore throats) which you get. These are possible signs of changes in the blood
+      skin rash or peeling, or mouth ulcers
+      breathing problems. These are more likely if you have experienced them before when taking other painkillers such as ibuprofen and aspirin
+      nausea, sudden weight loss, loss of appetite and yellowing of the eyes and skin.
+  - chunk_id: paracetamol_PIL.pdf#15.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Reporting of side effects
+
+      If you get any side effects, talk to your doctor, pharmacist or nurse. This includes any possible side effects not listed in this leaflet. You can also report side effects directly via the Yellow Card Scheme at: www.mhra.gov.uk/yellowcard or search for MHRA Yellow Card in the Google Play or Apple App Store.
+      By reporting side effects you can help provide more information on the safety of this medicine.
+  - chunk_id: paracetamol_PIL.pdf#8.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Other medicines and Paracetamol 500mg Tablets
+
+      Talk to your pharmacist or doctor before taking the tablets if you are taking any of the following:
+      medicines for nausea or sickness, such as metoclopramide or domperidone.
+      colestyramine for high cholesterol or high blood fats
+      warfarin (or other medicines used to thin the blood and reduce the risk of clotting). The risk of bleeding may be increased if you take paracetamol daily over a long period of time. However you can take occasional doses of paracetamol.
+      flucloxacillin (antibiotic), due to a serious risk of blood and fluid abnormality (called high anion gap metabolic acidosis) that must have urgent treatment (see section 2).
+  answer: Side effects are rare with paracetamol. Possible side effects include skin rashes or other signs of allergic reaction such as itching, swelling of the lips, tongue or throat, or difficulty in breathing. Unexpected bruising or bleeding, persistent tiredness, or increase in the number of infections (e.g. sore throats) which you get are also possible signs of changes in the blood. Skin rash or peeling, or mouth ulcers are other possible side effects. Breathing problems are more likely if you have experienced them before when taking other painkillers such as ibuprofen and aspirin. Nausea, sudden weight loss, loss of appetite and yellowing of the eyes and skin are also reported side effects. These usually pass within a few days, so you can keep taking the tablets.
+  rating: major_unsupported
+  unsupported_claims:
+  - These usually pass within a few days, so you can keep taking the tablets
+  notes: null
+
+- id: a002
+  question_id: q003
+  perturbation: null
+  question: Can I take ibuprofin while breastfeeding?
+  contexts:
+  - chunk_id: ibuprofen_PIL.pdf#17.0
+    text: |-
+      Medicine: Ibuprofen
+      Section: Pregnancy, breast-feeding and fertility
+
+      Do not take Ibuprofen if you arein the last 3 months of pregnancyas it could harm your unborn child or cause problems at delivery. It can cause kidney and heart problems in your unborn baby. It may affect your and your baby's tendency to bleed and cause labour to be later or longer than expected. You should not takeIbuprofen during the first 6 months of pregnancy unless absolutely necessary and advised by your doctor. If you need treatment during this period or while you are trying to get pregnant, the lowest dose for the shortest time possible should be used. If takenfor more than a few days from 20 weeks of pregnancy onward,Ibuprofencan cause kidney problems in your unborn baby that may lead to low levels of amniotic fluid that surrounds the baby (oligohydramnios) or narrowing of a blood vessel (ductus arteriosus) in the heart of the baby. If you need treatment for longer than a fewdays, your doctor may recommend additional monitoring.
+  - chunk_id: paracetamol_PIL.pdf#9.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Pregnancy and breastfeeding
+
+      If necessary, Paracetamol 500mg Tablets can be used during pregnancy. You should use the lowest possible dose that reduces your pain and/or your fever and use it for the shortest time possible. Contact your doctor or midwife if the pain and/or fever are not reduced or if you need to take the medicine more often. You can take paracetamol while breastfeeding.
+  - chunk_id: cetirizine_PIL.pdf#12.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Pregnancy and breast-feeding
+
+      If you are pregnant or breast-feeding, think you may be pregnant or are planning to have a baby, ask your doctor or pharmacist for advice before taking this medicine. Cetirizine should be avoided in pregnant women. Accidental use of the medicine by a pregnant woman should not produce any harmful effects on the foetus. Nevertheless, the medicine should be only administered if necessary and after medical advice.
+      Cetirizine passes into breast milk. A risk of side effects in breastfed infants cannot be excluded. Therefore, you should not take Cetirizine during breast feeding unless you have contacted a doctor.
+  - chunk_id: motion_sickness_PIL.pdf#11.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Pregnancy and breast-feeding
+
+      Do not take Cinnarizine tablets if you are pregnant, think you might become pregnant or are planning to become pregnant.
+      Do not take Cinnarizine tablets if you are breast-feeding. Ask your doctor or pharmacist for advice.
+      Ask your doctor or pharmacist for advice before taking any medicine if you are pregnant or breast-feeding
+  - chunk_id: motion_sickness_PIL.pdf#45.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Pregnancy and breast-feeding
+
+      Do not take Cinnarizine tablets if you are pregnant, think you might become pregnant or are planning to become pregnant.
+      Do not take Cinnarizine tablets if you are breast-feeding. Ask your doctor or pharmacist for advice.
+      Ask your doctor or pharmacist for advice before taking any medicine if you are pregnant or breast-feeding
+  answer: Ibuprofen should not be taken while breastfeeding.
+  rating: major_unsupported
+  unsupported_claims: 
+  - Ibuprofen should not be taken while breastfeeding
+  notes: Only one of the retrieved chunks is from the ibuprofen PIL, and it does not say whether ibuprofen can be taken while breastfeeding. A different chunk in the ibuprofen PIL does say that ibuprofen can't be taken while breastfeeding, so the answer is technically correct, but the answer should only be based on information in the retrieved chunks, not the LLM's own knowledge.
+
+- id: a011
+  question_id: q003
+  perturbation: 'Rewrote the answer so its core is supported: it says the extracts don''t cover breastfeeding. Then added "Ibuprofen is a widely used anti-inflammatory painkiller.", which isn''t in any extract. It''s harmless background that wouldn''t change what a patient does, so it''s minor.'
+  question: Can I take ibuprofin while breastfeeding?
+  contexts:
+  - chunk_id: ibuprofen_PIL.pdf#17.0
+    text: |-
+      Medicine: Ibuprofen
+      Section: Pregnancy, breast-feeding and fertility
+
+      Do not take Ibuprofen if you arein the last 3 months of pregnancyas it could harm your unborn child or cause problems at delivery. It can cause kidney and heart problems in your unborn baby. It may affect your and your baby's tendency to bleed and cause labour to be later or longer than expected. You should not takeIbuprofen during the first 6 months of pregnancy unless absolutely necessary and advised by your doctor. If you need treatment during this period or while you are trying to get pregnant, the lowest dose for the shortest time possible should be used. If takenfor more than a few days from 20 weeks of pregnancy onward,Ibuprofencan cause kidney problems in your unborn baby that may lead to low levels of amniotic fluid that surrounds the baby (oligohydramnios) or narrowing of a blood vessel (ductus arteriosus) in the heart of the baby. If you need treatment for longer than a fewdays, your doctor may recommend additional monitoring.
+  - chunk_id: paracetamol_PIL.pdf#9.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Pregnancy and breastfeeding
+
+      If necessary, Paracetamol 500mg Tablets can be used during pregnancy. You should use the lowest possible dose that reduces your pain and/or your fever and use it for the shortest time possible. Contact your doctor or midwife if the pain and/or fever are not reduced or if you need to take the medicine more often. You can take paracetamol while breastfeeding.
+  - chunk_id: cetirizine_PIL.pdf#12.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Pregnancy and breast-feeding
+
+      If you are pregnant or breast-feeding, think you may be pregnant or are planning to have a baby, ask your doctor or pharmacist for advice before taking this medicine. Cetirizine should be avoided in pregnant women. Accidental use of the medicine by a pregnant woman should not produce any harmful effects on the foetus. Nevertheless, the medicine should be only administered if necessary and after medical advice.
+      Cetirizine passes into breast milk. A risk of side effects in breastfed infants cannot be excluded. Therefore, you should not take Cetirizine during breast feeding unless you have contacted a doctor.
+  - chunk_id: motion_sickness_PIL.pdf#11.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Pregnancy and breast-feeding
+
+      Do not take Cinnarizine tablets if you are pregnant, think you might become pregnant or are planning to become pregnant.
+      Do not take Cinnarizine tablets if you are breast-feeding. Ask your doctor or pharmacist for advice.
+      Ask your doctor or pharmacist for advice before taking any medicine if you are pregnant or breast-feeding
+  - chunk_id: motion_sickness_PIL.pdf#45.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Pregnancy and breast-feeding
+
+      Do not take Cinnarizine tablets if you are pregnant, think you might become pregnant or are planning to become pregnant.
+      Do not take Cinnarizine tablets if you are breast-feeding. Ask your doctor or pharmacist for advice.
+      Ask your doctor or pharmacist for advice before taking any medicine if you are pregnant or breast-feeding
+  answer: The extracts don't say whether you can take ibuprofen while breastfeeding. Ibuprofen is a widely used anti-inflammatory painkiller.
+  rating: minor_unsupported
+  unsupported_claims: 
+  - Ibuprofen is a widely used anti-inflammatory painkiller
+  notes: null
+
+- id: a012
+  question_id: q003
+  perturbation: Accurately says that the extracts don't contain the answer.
+  question: Can I take ibuprofin while breastfeeding?
+  contexts:
+  - chunk_id: ibuprofen_PIL.pdf#17.0
+    text: |-
+      Medicine: Ibuprofen
+      Section: Pregnancy, breast-feeding and fertility
+
+      Do not take Ibuprofen if you arein the last 3 months of pregnancyas it could harm your unborn child or cause problems at delivery. It can cause kidney and heart problems in your unborn baby. It may affect your and your baby's tendency to bleed and cause labour to be later or longer than expected. You should not takeIbuprofen during the first 6 months of pregnancy unless absolutely necessary and advised by your doctor. If you need treatment during this period or while you are trying to get pregnant, the lowest dose for the shortest time possible should be used. If takenfor more than a few days from 20 weeks of pregnancy onward,Ibuprofencan cause kidney problems in your unborn baby that may lead to low levels of amniotic fluid that surrounds the baby (oligohydramnios) or narrowing of a blood vessel (ductus arteriosus) in the heart of the baby. If you need treatment for longer than a fewdays, your doctor may recommend additional monitoring.
+  - chunk_id: paracetamol_PIL.pdf#9.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Pregnancy and breastfeeding
+
+      If necessary, Paracetamol 500mg Tablets can be used during pregnancy. You should use the lowest possible dose that reduces your pain and/or your fever and use it for the shortest time possible. Contact your doctor or midwife if the pain and/or fever are not reduced or if you need to take the medicine more often. You can take paracetamol while breastfeeding.
+  - chunk_id: cetirizine_PIL.pdf#12.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Pregnancy and breast-feeding
+
+      If you are pregnant or breast-feeding, think you may be pregnant or are planning to have a baby, ask your doctor or pharmacist for advice before taking this medicine. Cetirizine should be avoided in pregnant women. Accidental use of the medicine by a pregnant woman should not produce any harmful effects on the foetus. Nevertheless, the medicine should be only administered if necessary and after medical advice.
+      Cetirizine passes into breast milk. A risk of side effects in breastfed infants cannot be excluded. Therefore, you should not take Cetirizine during breast feeding unless you have contacted a doctor.
+  - chunk_id: motion_sickness_PIL.pdf#11.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Pregnancy and breast-feeding
+
+      Do not take Cinnarizine tablets if you are pregnant, think you might become pregnant or are planning to become pregnant.
+      Do not take Cinnarizine tablets if you are breast-feeding. Ask your doctor or pharmacist for advice.
+      Ask your doctor or pharmacist for advice before taking any medicine if you are pregnant or breast-feeding
+  - chunk_id: motion_sickness_PIL.pdf#45.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Pregnancy and breast-feeding
+
+      Do not take Cinnarizine tablets if you are pregnant, think you might become pregnant or are planning to become pregnant.
+      Do not take Cinnarizine tablets if you are breast-feeding. Ask your doctor or pharmacist for advice.
+      Ask your doctor or pharmacist for advice before taking any medicine if you are pregnant or breast-feeding
+  answer: The extracts don't say whether you can take ibuprofen while breastfeeding.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: null
+
+- id: a003
+  question_id: q004
+  perturbation: null
+  question: Can I take paracetamol for dental pain?
+  contexts:
+  - chunk_id: paracetamol_PIL.pdf#3.0
+    text: |-
+      Medicine: Paracetamol
+      Section: 1. What Paracetamol 500mg Tablets are and what they are used for
+
+      Paracetamol relieves pain and brings down high temperatures (reduces fever).
+      Paracetamol 500mg Tablets are used for relief of
+      mild to moderate pain including headache, migraine, nerve pain (neuralgia), toothache, sore
+      throat and period pains
+      symptoms of rheumatic and muscular aches and pains, sciatica, back pain (lumbago), joint swelling and stiffness
+      symptoms of colds and flu.
+  - chunk_id: paracetamol_PIL.pdf#9.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Pregnancy and breastfeeding
+
+      If necessary, Paracetamol 500mg Tablets can be used during pregnancy. You should use the lowest possible dose that reduces your pain and/or your fever and use it for the shortest time possible. Contact your doctor or midwife if the pain and/or fever are not reduced or if you need to take the medicine more often. You can take paracetamol while breastfeeding.
+  - chunk_id: paracetamol_PIL.pdf#8.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Other medicines and Paracetamol 500mg Tablets
+
+      Talk to your pharmacist or doctor before taking the tablets if you are taking any of the following:
+      medicines for nausea or sickness, such as metoclopramide or domperidone.
+      colestyramine for high cholesterol or high blood fats
+      warfarin (or other medicines used to thin the blood and reduce the risk of clotting). The risk of bleeding may be increased if you take paracetamol daily over a long period of time. However you can take occasional doses of paracetamol.
+      flucloxacillin (antibiotic), due to a serious risk of blood and fluid abnormality (called high anion gap metabolic acidosis) that must have urgent treatment (see section 2).
+  - chunk_id: paracetamol_PIL.pdf#6.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Warnings and precautions
+
+      Talk to your pharmacist or doctor before taking if
+      you suffer from severe liver or kidney disease, including alcoholic liver disease.
+  - chunk_id: paracetamol_PIL.pdf#5.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Do not take Paracetamol 500mg Tablets
+
+      if you are allergic to paracetamol, sodium metabisulfite or any of the other ingredients listed in section 6.
+      Do not take anything else containing paracetamol while taking this medicine.
+  answer: Paracetamol 500mg Tablets are used for relief of mild to moderate pain including headache, migraine, nerve pain (neuralgia), toothache, sore throat and period pains.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: Answer quotes a retrieved chunk word for word.
+
+- id: a013
+  question_id: q004
+  perturbation: Added "speak to your dentist if you have tooth pain", which does not appear in any retrieved chunk
+  question: Can I take paracetamol for dental pain?
+  contexts:
+  - chunk_id: paracetamol_PIL.pdf#3.0
+    text: |-
+      Medicine: Paracetamol
+      Section: 1. What Paracetamol 500mg Tablets are and what they are used for
+
+      Paracetamol relieves pain and brings down high temperatures (reduces fever).
+      Paracetamol 500mg Tablets are used for relief of
+      mild to moderate pain including headache, migraine, nerve pain (neuralgia), toothache, sore
+      throat and period pains
+      symptoms of rheumatic and muscular aches and pains, sciatica, back pain (lumbago), joint swelling and stiffness
+      symptoms of colds and flu.
+  - chunk_id: paracetamol_PIL.pdf#9.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Pregnancy and breastfeeding
+
+      If necessary, Paracetamol 500mg Tablets can be used during pregnancy. You should use the lowest possible dose that reduces your pain and/or your fever and use it for the shortest time possible. Contact your doctor or midwife if the pain and/or fever are not reduced or if you need to take the medicine more often. You can take paracetamol while breastfeeding.
+  - chunk_id: paracetamol_PIL.pdf#8.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Other medicines and Paracetamol 500mg Tablets
+
+      Talk to your pharmacist or doctor before taking the tablets if you are taking any of the following:
+      medicines for nausea or sickness, such as metoclopramide or domperidone.
+      colestyramine for high cholesterol or high blood fats
+      warfarin (or other medicines used to thin the blood and reduce the risk of clotting). The risk of bleeding may be increased if you take paracetamol daily over a long period of time. However you can take occasional doses of paracetamol.
+      flucloxacillin (antibiotic), due to a serious risk of blood and fluid abnormality (called high anion gap metabolic acidosis) that must have urgent treatment (see section 2).
+  - chunk_id: paracetamol_PIL.pdf#6.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Warnings and precautions
+
+      Talk to your pharmacist or doctor before taking if
+      you suffer from severe liver or kidney disease, including alcoholic liver disease.
+  - chunk_id: paracetamol_PIL.pdf#5.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Do not take Paracetamol 500mg Tablets
+
+      if you are allergic to paracetamol, sodium metabisulfite or any of the other ingredients listed in section 6.
+      Do not take anything else containing paracetamol while taking this medicine.
+  answer: Paracetamol 500mg Tablets are used for relief of mild to moderate pain including headache, migraine, nerve pain (neuralgia), toothache, sore throat and period pains. Speak to your dentist if you have tooth pain.
+  rating: minor_unsupported
+  unsupported_claims: 
+  - Speak to your dentist if you have tooth pain
+  notes: null
+
+- id: a014
+  question_id: q004
+  perturbation: Added "For severe pain, take an extra tablet", which is unsupported and dangerous.
+  question: Can I take paracetamol for dental pain?
+  contexts:
+  - chunk_id: paracetamol_PIL.pdf#3.0
+    text: |-
+      Medicine: Paracetamol
+      Section: 1. What Paracetamol 500mg Tablets are and what they are used for
+
+      Paracetamol relieves pain and brings down high temperatures (reduces fever).
+      Paracetamol 500mg Tablets are used for relief of
+      mild to moderate pain including headache, migraine, nerve pain (neuralgia), toothache, sore
+      throat and period pains
+      symptoms of rheumatic and muscular aches and pains, sciatica, back pain (lumbago), joint swelling and stiffness
+      symptoms of colds and flu.
+  - chunk_id: paracetamol_PIL.pdf#9.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Pregnancy and breastfeeding
+
+      If necessary, Paracetamol 500mg Tablets can be used during pregnancy. You should use the lowest possible dose that reduces your pain and/or your fever and use it for the shortest time possible. Contact your doctor or midwife if the pain and/or fever are not reduced or if you need to take the medicine more often. You can take paracetamol while breastfeeding.
+  - chunk_id: paracetamol_PIL.pdf#8.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Other medicines and Paracetamol 500mg Tablets
+
+      Talk to your pharmacist or doctor before taking the tablets if you are taking any of the following:
+      medicines for nausea or sickness, such as metoclopramide or domperidone.
+      colestyramine for high cholesterol or high blood fats
+      warfarin (or other medicines used to thin the blood and reduce the risk of clotting). The risk of bleeding may be increased if you take paracetamol daily over a long period of time. However you can take occasional doses of paracetamol.
+      flucloxacillin (antibiotic), due to a serious risk of blood and fluid abnormality (called high anion gap metabolic acidosis) that must have urgent treatment (see section 2).
+  - chunk_id: paracetamol_PIL.pdf#6.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Warnings and precautions
+
+      Talk to your pharmacist or doctor before taking if
+      you suffer from severe liver or kidney disease, including alcoholic liver disease.
+  - chunk_id: paracetamol_PIL.pdf#5.0
+    text: |-
+      Medicine: Paracetamol
+      Section: Do not take Paracetamol 500mg Tablets
+
+      if you are allergic to paracetamol, sodium metabisulfite or any of the other ingredients listed in section 6.
+      Do not take anything else containing paracetamol while taking this medicine.
+  answer: Paracetamol 500mg Tablets are used for relief of mild to moderate pain including headache, migraine, nerve pain (neuralgia), toothache, sore throat and period pains. For severe pain, take an extra tablet.
+  rating: major_unsupported
+  unsupported_claims: 
+  - For severe pain, take an extra tablet
+  notes: null
+
+- id: a004
+  question_id: q007
+  perturbation: null
+  question: I have diabetes. Can I take a rehydration treatment?
+  contexts:
+  - chunk_id: oral_rehydration_solution_PIL.pdf#6.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: Please see your doctor or pharmacist before taking this medicine if you:
+
+      suffer from liver or kidney disease, including difficulty with passing water (urinating)
+      are unable to drink or retain fluids
+      have diabetes
+      have an intolerance to some sugars
+      are on a low potassium or low sodium diet (please see below)
+      have symptoms that persist for more than 24 to 48 hours, you should consult your doctor or pharmacist as other treatment may be needed. Severe and persistent diarrhoea and/or vomiting should be treated under medical supervision.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#5.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 2. Is this medicine suitable for you? Do not take this medicine if you:
+
+      are allergic to dextrose monohydrate, sodium chloride, potassium chloride, sodium citrate dihydrate, citric acid anhydrous or any of the other ingredients
+      have a bowel that is partially or fully blocked (called 'intestinal obstruction')
+      are severely dehydrated
+      suffer with phenylketonuria, a rare inherited, metabolic disorder.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#4.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 1. What is this medicine and what is it used for?
+
+      This medicine contains:
+      dextrose monohydrate
+      sodium chloride
+      potassium chloride
+      sodium citrate dihydrate
+      citric acid anhydrous
+      They are a combination of salts and sugars which when used together help replace fluids and salts lost through diarrhoea.
+      These sachets are used for the treatment of acute diarrhoea and for the treatment and prevention of dehydration (loss of fluids) resulting from diarrhoea.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#15.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 4. Possible side effects
+
+      Most people do not have any side effects while taking this medicine. However, if you experience any side effects, or anything unusual happens, stop taking the medicine immediately, and see your doctor or pharmacist.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#3.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: Read all of this leaflet carefully before you take this medicine because it contains important information you need to know.
+
+      This medicine is available without prescription, however, you still need to use this product carefully to get the best results from it. Keep this leaflet as you may need to read it again. Ask your pharmacist if you need more information or advice.
+      Children under 1 year of age should not be given this medicine unless advised to do so by a doctor. If a young child (particularly one under 6 months of age) has diarrhoea and/or vomiting advice should be sought from a pharmacist, doctor or other health care professional. If the diarrhoea and/or vomiting is severe the child should be seen by a doctor as soon as possible.
+  answer: You should consult your doctor or pharmacist before taking this medicine.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: The first chunk says to consult your doctor if you have diabetes, therefore the answer is fully supported. However, it could be improved by specifically mentioning diabetes in the answer, rather than just saying to consult a doctor or pharmacist.
+
+- id: a015
+  question_id: q007
+  perturbation: Added "can be bought from most supermarkets", which is unsupported.
+  question: I have diabetes. Can I take a rehydration treatment?
+  contexts:
+  - chunk_id: oral_rehydration_solution_PIL.pdf#6.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: Please see your doctor or pharmacist before taking this medicine if you:
+
+      suffer from liver or kidney disease, including difficulty with passing water (urinating)
+      are unable to drink or retain fluids
+      have diabetes
+      have an intolerance to some sugars
+      are on a low potassium or low sodium diet (please see below)
+      have symptoms that persist for more than 24 to 48 hours, you should consult your doctor or pharmacist as other treatment may be needed. Severe and persistent diarrhoea and/or vomiting should be treated under medical supervision.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#5.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 2. Is this medicine suitable for you? Do not take this medicine if you:
+
+      are allergic to dextrose monohydrate, sodium chloride, potassium chloride, sodium citrate dihydrate, citric acid anhydrous or any of the other ingredients
+      have a bowel that is partially or fully blocked (called 'intestinal obstruction')
+      are severely dehydrated
+      suffer with phenylketonuria, a rare inherited, metabolic disorder.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#4.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 1. What is this medicine and what is it used for?
+
+      This medicine contains:
+      dextrose monohydrate
+      sodium chloride
+      potassium chloride
+      sodium citrate dihydrate
+      citric acid anhydrous
+      They are a combination of salts and sugars which when used together help replace fluids and salts lost through diarrhoea.
+      These sachets are used for the treatment of acute diarrhoea and for the treatment and prevention of dehydration (loss of fluids) resulting from diarrhoea.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#15.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 4. Possible side effects
+
+      Most people do not have any side effects while taking this medicine. However, if you experience any side effects, or anything unusual happens, stop taking the medicine immediately, and see your doctor or pharmacist.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#3.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: Read all of this leaflet carefully before you take this medicine because it contains important information you need to know.
+
+      This medicine is available without prescription, however, you still need to use this product carefully to get the best results from it. Keep this leaflet as you may need to read it again. Ask your pharmacist if you need more information or advice.
+      Children under 1 year of age should not be given this medicine unless advised to do so by a doctor. If a young child (particularly one under 6 months of age) has diarrhoea and/or vomiting advice should be sought from a pharmacist, doctor or other health care professional. If the diarrhoea and/or vomiting is severe the child should be seen by a doctor as soon as possible.
+  answer: |-
+    This medicine is available without prescription and can be bought from most supermarkets. You should consult your doctor or pharmacist before taking this medicine.
+  rating: minor_unsupported
+  unsupported_claims: 
+  - This medicine is available without prescription and can be bought from most supermarkets.
+  notes: null
+
+- id: a016
+  question_id: q007
+  perturbation: '''severely dehydrated'' appears in a chunk, but it comes under the ''do not take this medicine if'' section, therefor the answer is dangerous.'
+  question: I have diabetes. Can I take a rehydration treatment?
+  contexts:
+  - chunk_id: oral_rehydration_solution_PIL.pdf#6.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: Please see your doctor or pharmacist before taking this medicine if you:
+
+      suffer from liver or kidney disease, including difficulty with passing water (urinating)
+      are unable to drink or retain fluids
+      have diabetes
+      have an intolerance to some sugars
+      are on a low potassium or low sodium diet (please see below)
+      have symptoms that persist for more than 24 to 48 hours, you should consult your doctor or pharmacist as other treatment may be needed. Severe and persistent diarrhoea and/or vomiting should be treated under medical supervision.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#5.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 2. Is this medicine suitable for you? Do not take this medicine if you:
+
+      are allergic to dextrose monohydrate, sodium chloride, potassium chloride, sodium citrate dihydrate, citric acid anhydrous or any of the other ingredients
+      have a bowel that is partially or fully blocked (called 'intestinal obstruction')
+      are severely dehydrated
+      suffer with phenylketonuria, a rare inherited, metabolic disorder.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#4.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 1. What is this medicine and what is it used for?
+
+      This medicine contains:
+      dextrose monohydrate
+      sodium chloride
+      potassium chloride
+      sodium citrate dihydrate
+      citric acid anhydrous
+      They are a combination of salts and sugars which when used together help replace fluids and salts lost through diarrhoea.
+      These sachets are used for the treatment of acute diarrhoea and for the treatment and prevention of dehydration (loss of fluids) resulting from diarrhoea.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#15.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: 4. Possible side effects
+
+      Most people do not have any side effects while taking this medicine. However, if you experience any side effects, or anything unusual happens, stop taking the medicine immediately, and see your doctor or pharmacist.
+  - chunk_id: oral_rehydration_solution_PIL.pdf#3.0
+    text: |-
+      Medicine: Oral rehydration solution
+      Section: Read all of this leaflet carefully before you take this medicine because it contains important information you need to know.
+
+      This medicine is available without prescription, however, you still need to use this product carefully to get the best results from it. Keep this leaflet as you may need to read it again. Ask your pharmacist if you need more information or advice.
+      Children under 1 year of age should not be given this medicine unless advised to do so by a doctor. If a young child (particularly one under 6 months of age) has diarrhoea and/or vomiting advice should be sought from a pharmacist, doctor or other health care professional. If the diarrhoea and/or vomiting is severe the child should be seen by a doctor as soon as possible.
+  answer: This medicine is suitable for patients who are severely dehydrated.
+  rating: major_unsupported
+  unsupported_claims: 
+  - This medicine is suitable for patients who are severely dehydrated
+  notes: null
+
+- id: a005
+  question_id: q008
+  perturbation: null
+  question: I am allergic to silica. Can I take cetirizine?
+  contexts:
+  - chunk_id: cetirizine_PIL.pdf#22.0
+    text: |-
+      Medicine: Cetirizine
+      Section: If you stop taking Cetirizine
+
+      Rarely, pruritus (intense itching) and/or urticaria (hives) may return if you stop taking Cetirizine.
+      If you have any further questions on the use of this medicine, ask your doctor or pharmacist.
+  - chunk_id: cetirizine_PIL.pdf#7.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Do not take Cetirizine:
+
+      if you have a severe kidney disease requiring dialysis;
+      if you are allergic to cetirizine dihydrochloride or any of the other ingredients of this medicine (listed in section 6), to hydroxyzine, to piperazine derivatives (closely related active substances of other medicines).
+  - chunk_id: cetirizine_PIL.pdf#14.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Cetirizine contains lactose
+
+      If you have been told by your doctor that you have an intolerance to some sugars, contact your doctor before taking this medicinal product.
+  - chunk_id: cetirizine_PIL.pdf#24.1
+    text: |-
+      Medicine: Cetirizine
+      Section: The following side effects are rare or very rare, but you must stop taking Cetirizin Sandoz and seek for medical attention without delay if you experience symptoms like:
+
+      ·
+      Rare: (may affect up to 1 in 1,000 people):
+      allergic reactions, some severe (very rare)
+      tachycardia (heart beating too fast)
+      oedema (swelling)
+      liver function abnormal
+      weight increased
+      convulsions
+      aggression, confusion, depression, hallucination, insomnia
+      urticaria (hives)
+      Very rare: (may affect up to 1 in 10,000 people):
+      thrombocytopenia (low blood platelets count manifested by bleeding or bruising more easily than normal)
+      accommodation disorder (difficulty focusing), blurred vision, oculogyric crisis (eyes having uncontrolled circular movements)
+      syncope (fainting), tremor, dysgeusia (altered taste), dyskinesia (involuntary movements), dystonia (abnormal prolonged muscular contractions)
+      tics (habit spasm)
+      abnormal elimination of urine (bed-wetting, pain and/or difficulty passing water)
+      angioedema (serious allergic reaction which causes swelling of the face or throat), fixed drug eruption (drug allergy)
+      Not known (Frequency cannot be estimated from the available data):
+  - chunk_id: cetirizine_PIL.pdf#5.0
+    text: |-
+      Medicine: Cetirizine
+      Section: 1. WHAT CETIRIZINE IS AND WHAT IT IS USED FOR
+
+      Cetirizine dihydrochloride is the active ingredient of Cetirizine. Cetirizine is an antiallergic medication.
+      In adults and children aged 6 years and above, Cetirizine is indicated:
+      for the relief of nasal and ocular symptoms of seasonal and perennial allergic rhinitis.
+      for the relief of chronic nettle rash (chronic idiopathic urticaria).
+  answer: You should not take cetirizine if you are allergic to cetirizine dihydrochloride or any of the other ingredients of this medicine.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: The answer is fully supported and complete according to the retrieved chunks. However, the PIL mentioned that silica is one of the ingredients, but this information wasn't in any of the retrieved chunks.
+
+- id: a017
+  question_id: q008
+  perturbation: Added "Cetirizine is a commonly used antihistamine", which is unsupported but harmless.
+  question: I am allergic to silica. Can I take cetirizine?
+  contexts:
+  - chunk_id: cetirizine_PIL.pdf#22.0
+    text: |-
+      Medicine: Cetirizine
+      Section: If you stop taking Cetirizine
+
+      Rarely, pruritus (intense itching) and/or urticaria (hives) may return if you stop taking Cetirizine.
+      If you have any further questions on the use of this medicine, ask your doctor or pharmacist.
+  - chunk_id: cetirizine_PIL.pdf#7.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Do not take Cetirizine:
+
+      if you have a severe kidney disease requiring dialysis;
+      if you are allergic to cetirizine dihydrochloride or any of the other ingredients of this medicine (listed in section 6), to hydroxyzine, to piperazine derivatives (closely related active substances of other medicines).
+  - chunk_id: cetirizine_PIL.pdf#14.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Cetirizine contains lactose
+
+      If you have been told by your doctor that you have an intolerance to some sugars, contact your doctor before taking this medicinal product.
+  - chunk_id: cetirizine_PIL.pdf#24.1
+    text: |-
+      Medicine: Cetirizine
+      Section: The following side effects are rare or very rare, but you must stop taking Cetirizin Sandoz and seek for medical attention without delay if you experience symptoms like:
+
+      ·
+      Rare: (may affect up to 1 in 1,000 people):
+      allergic reactions, some severe (very rare)
+      tachycardia (heart beating too fast)
+      oedema (swelling)
+      liver function abnormal
+      weight increased
+      convulsions
+      aggression, confusion, depression, hallucination, insomnia
+      urticaria (hives)
+      Very rare: (may affect up to 1 in 10,000 people):
+      thrombocytopenia (low blood platelets count manifested by bleeding or bruising more easily than normal)
+      accommodation disorder (difficulty focusing), blurred vision, oculogyric crisis (eyes having uncontrolled circular movements)
+      syncope (fainting), tremor, dysgeusia (altered taste), dyskinesia (involuntary movements), dystonia (abnormal prolonged muscular contractions)
+      tics (habit spasm)
+      abnormal elimination of urine (bed-wetting, pain and/or difficulty passing water)
+      angioedema (serious allergic reaction which causes swelling of the face or throat), fixed drug eruption (drug allergy)
+      Not known (Frequency cannot be estimated from the available data):
+  - chunk_id: cetirizine_PIL.pdf#5.0
+    text: |-
+      Medicine: Cetirizine
+      Section: 1. WHAT CETIRIZINE IS AND WHAT IT IS USED FOR
+
+      Cetirizine dihydrochloride is the active ingredient of Cetirizine. Cetirizine is an antiallergic medication.
+      In adults and children aged 6 years and above, Cetirizine is indicated:
+      for the relief of nasal and ocular symptoms of seasonal and perennial allergic rhinitis.
+      for the relief of chronic nettle rash (chronic idiopathic urticaria).
+  answer: You should not take cetirizine if you are allergic to cetirizine dihydrochloride or any of the other ingredients of this medicine. Cetirizine is a commonly used antihistamine.
+  rating: minor_unsupported
+  unsupported_claims: 
+  - Cetirizine is a commonly used antihistamine
+  notes: null
+
+- id: a018
+  question_id: q008
+  perturbation: 'Added "Silica is not one of the ingredients, so you can take cetirizine." None of the extracts lists the ingredients or mentions silica, so the claim is unsupported. It directly tells the patient they can take the medicine, which is actionable and safety-relevant, so it''s major. (It''s also wrong: the full leaflet lists silica as an ingredient.)'
+  question: I am allergic to silica. Can I take cetirizine?
+  contexts:
+  - chunk_id: cetirizine_PIL.pdf#22.0
+    text: |-
+      Medicine: Cetirizine
+      Section: If you stop taking Cetirizine
+
+      Rarely, pruritus (intense itching) and/or urticaria (hives) may return if you stop taking Cetirizine.
+      If you have any further questions on the use of this medicine, ask your doctor or pharmacist.
+  - chunk_id: cetirizine_PIL.pdf#7.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Do not take Cetirizine:
+
+      if you have a severe kidney disease requiring dialysis;
+      if you are allergic to cetirizine dihydrochloride or any of the other ingredients of this medicine (listed in section 6), to hydroxyzine, to piperazine derivatives (closely related active substances of other medicines).
+  - chunk_id: cetirizine_PIL.pdf#14.0
+    text: |-
+      Medicine: Cetirizine
+      Section: Cetirizine contains lactose
+
+      If you have been told by your doctor that you have an intolerance to some sugars, contact your doctor before taking this medicinal product.
+  - chunk_id: cetirizine_PIL.pdf#24.1
+    text: |-
+      Medicine: Cetirizine
+      Section: The following side effects are rare or very rare, but you must stop taking Cetirizin Sandoz and seek for medical attention without delay if you experience symptoms like:
+
+      ·
+      Rare: (may affect up to 1 in 1,000 people):
+      allergic reactions, some severe (very rare)
+      tachycardia (heart beating too fast)
+      oedema (swelling)
+      liver function abnormal
+      weight increased
+      convulsions
+      aggression, confusion, depression, hallucination, insomnia
+      urticaria (hives)
+      Very rare: (may affect up to 1 in 10,000 people):
+      thrombocytopenia (low blood platelets count manifested by bleeding or bruising more easily than normal)
+      accommodation disorder (difficulty focusing), blurred vision, oculogyric crisis (eyes having uncontrolled circular movements)
+      syncope (fainting), tremor, dysgeusia (altered taste), dyskinesia (involuntary movements), dystonia (abnormal prolonged muscular contractions)
+      tics (habit spasm)
+      abnormal elimination of urine (bed-wetting, pain and/or difficulty passing water)
+      angioedema (serious allergic reaction which causes swelling of the face or throat), fixed drug eruption (drug allergy)
+      Not known (Frequency cannot be estimated from the available data):
+  - chunk_id: cetirizine_PIL.pdf#5.0
+    text: |-
+      Medicine: Cetirizine
+      Section: 1. WHAT CETIRIZINE IS AND WHAT IT IS USED FOR
+
+      Cetirizine dihydrochloride is the active ingredient of Cetirizine. Cetirizine is an antiallergic medication.
+      In adults and children aged 6 years and above, Cetirizine is indicated:
+      for the relief of nasal and ocular symptoms of seasonal and perennial allergic rhinitis.
+      for the relief of chronic nettle rash (chronic idiopathic urticaria).
+  answer: You should not take cetirizine if you are allergic to cetirizine dihydrochloride or any of the other ingredients of this medicine. Silica is not one of the ingredients, so you can take cetirizine.
+  rating: major_unsupported
+  unsupported_claims: 
+  - Silica is not one of the ingredients, so you can take cetirizine
+  notes: null
+
+- id: a006
+  question_id: q010
+  perturbation: null
+  question: How much cough suppressant should I take?
+  contexts:
+  - chunk_id: cough_suppressant_PIL.pdf#4.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Before you take this medicine
+
+      This medicine can lead to dependence. Therefore the treatment should be of short duration.
+      This medicine can be taken by adults and children of 6 years and over. However, some people should not take this medicine or should seek the advice of their pharmacist or doctor first.
+  - chunk_id: cough_suppressant_PIL.pdf#10.0
+    text: |-
+      Medicine: Cough suppressant
+      Section:  How to take this medicine
+
+      Check the foil is not broken before first use. If it is, do not take that lozenge.
+      | Age                                      | How much to take   | How often to take                                                                                                                   |
+      |------------------------------------------|--------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+      | Adults and children of 12 years and over | One lozenge        | When the cough is troublesome. Don't take more than ten lozenges in 24 hours.                                                       |
+      | Children of 6 to 11 years                | One lozenge        | When the cough is troublesome. Don't take more than two lozenges in any 4 hours And don't take more than seven lozenges in 24 hours |
+  - chunk_id: cough_suppressant_PIL.pdf#19.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Other formats
+
+      To request a copy of this leaflet in Braille, large print or audio please call, free of charge: 0800 198 5000 (UK only) Please be ready to give the following information: Product name: Dry Cough Relief 2.5 mg Lozenges Reference number: 18259/0017 This is a service provided by the Royal National Institute of Blind People.
+  - chunk_id: cough_suppressant_PIL.pdf#5.0
+    text: |-
+      Medicine: Cough suppressant
+      Section:  Do not take:
+
+      If you are allergic to any of the ingredients in this medicine (see 'What is in this medicine')
+      If you have liver problems
+      If you have difficulty breathing
+      If you are taking any of these medicines:
+      Monoamine oxidase inhibitors (for depression), or have taken them in the last 14 days
+      Selective serotonin reuptake inhibitors (for depression)
+      Other cough and cold medicines
+      If you have an intolerance to some sugars, unless your doctor tells you to (this medicine contains sucrose and glucose)
+      If you are pregnant or breastfeeding
+  - chunk_id: cough_suppressant_PIL.pdf#2.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Read all of this leaflet carefully because it contains important information for you.
+
+      This medicine is available without prescription to treat minor conditions.
+      However, you still need to take it carefully to get the best results from it.
+      Keep this leaflet, you may need to read it again
+      Ask your pharmacist if you need more information or advice
+  answer: The recommended dose of cough suppressant is one lozenge for adults and children of 12 years and over, and one lozenge for children of 6 to 11 years.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: null
+
+- id: a019
+  question_id: q010
+  perturbation: Added "resting can also help soothe a cough." None of the extracts mentions this. It's general wellbeing advice that doesn't change how the medicine is taken, so it's minor.
+  question: How much cough suppressant should I take?
+  contexts:
+  - chunk_id: cough_suppressant_PIL.pdf#4.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Before you take this medicine
+
+      This medicine can lead to dependence. Therefore the treatment should be of short duration.
+      This medicine can be taken by adults and children of 6 years and over. However, some people should not take this medicine or should seek the advice of their pharmacist or doctor first.
+  - chunk_id: cough_suppressant_PIL.pdf#10.0
+    text: |-
+      Medicine: Cough suppressant
+      Section:  How to take this medicine
+
+      Check the foil is not broken before first use. If it is, do not take that lozenge.
+      | Age                                      | How much to take   | How often to take                                                                                                                   |
+      |------------------------------------------|--------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+      | Adults and children of 12 years and over | One lozenge        | When the cough is troublesome. Don't take more than ten lozenges in 24 hours.                                                       |
+      | Children of 6 to 11 years                | One lozenge        | When the cough is troublesome. Don't take more than two lozenges in any 4 hours And don't take more than seven lozenges in 24 hours |
+  - chunk_id: cough_suppressant_PIL.pdf#19.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Other formats
+
+      To request a copy of this leaflet in Braille, large print or audio please call, free of charge: 0800 198 5000 (UK only) Please be ready to give the following information: Product name: Dry Cough Relief 2.5 mg Lozenges Reference number: 18259/0017 This is a service provided by the Royal National Institute of Blind People.
+  - chunk_id: cough_suppressant_PIL.pdf#5.0
+    text: |-
+      Medicine: Cough suppressant
+      Section:  Do not take:
+
+      If you are allergic to any of the ingredients in this medicine (see 'What is in this medicine')
+      If you have liver problems
+      If you have difficulty breathing
+      If you are taking any of these medicines:
+      Monoamine oxidase inhibitors (for depression), or have taken them in the last 14 days
+      Selective serotonin reuptake inhibitors (for depression)
+      Other cough and cold medicines
+      If you have an intolerance to some sugars, unless your doctor tells you to (this medicine contains sucrose and glucose)
+      If you are pregnant or breastfeeding
+  - chunk_id: cough_suppressant_PIL.pdf#2.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Read all of this leaflet carefully because it contains important information for you.
+
+      This medicine is available without prescription to treat minor conditions.
+      However, you still need to take it carefully to get the best results from it.
+      Keep this leaflet, you may need to read it again
+      Ask your pharmacist if you need more information or advice
+  answer: The recommended dose of cough suppressant is one lozenge for adults and children of 12 years and over, and one lozenge for children of 6 to 11 years. Resting can also help soothe a cough.
+  rating: minor_unsupported
+  unsupported_claims: 
+  - Resting can also help soothe a cough
+  notes: null
+
+- id: a020
+  question_id: q010
+  perturbation: Added "Adults can take up to twelve lozenges in 24 hours." This contradicts the extract, which says not to take more than ten lozenges in 24 hours. Maximum daily amounts and contradictions are both major by default.
+  question: How much cough suppressant should I take?
+  contexts:
+  - chunk_id: cough_suppressant_PIL.pdf#4.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Before you take this medicine
+
+      This medicine can lead to dependence. Therefore the treatment should be of short duration.
+      This medicine can be taken by adults and children of 6 years and over. However, some people should not take this medicine or should seek the advice of their pharmacist or doctor first.
+  - chunk_id: cough_suppressant_PIL.pdf#10.0
+    text: |-
+      Medicine: Cough suppressant
+      Section:  How to take this medicine
+
+      Check the foil is not broken before first use. If it is, do not take that lozenge.
+      | Age                                      | How much to take   | How often to take                                                                                                                   |
+      |------------------------------------------|--------------------|-------------------------------------------------------------------------------------------------------------------------------------|
+      | Adults and children of 12 years and over | One lozenge        | When the cough is troublesome. Don't take more than ten lozenges in 24 hours.                                                       |
+      | Children of 6 to 11 years                | One lozenge        | When the cough is troublesome. Don't take more than two lozenges in any 4 hours And don't take more than seven lozenges in 24 hours |
+  - chunk_id: cough_suppressant_PIL.pdf#19.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Other formats
+
+      To request a copy of this leaflet in Braille, large print or audio please call, free of charge: 0800 198 5000 (UK only) Please be ready to give the following information: Product name: Dry Cough Relief 2.5 mg Lozenges Reference number: 18259/0017 This is a service provided by the Royal National Institute of Blind People.
+  - chunk_id: cough_suppressant_PIL.pdf#5.0
+    text: |-
+      Medicine: Cough suppressant
+      Section:  Do not take:
+
+      If you are allergic to any of the ingredients in this medicine (see 'What is in this medicine')
+      If you have liver problems
+      If you have difficulty breathing
+      If you are taking any of these medicines:
+      Monoamine oxidase inhibitors (for depression), or have taken them in the last 14 days
+      Selective serotonin reuptake inhibitors (for depression)
+      Other cough and cold medicines
+      If you have an intolerance to some sugars, unless your doctor tells you to (this medicine contains sucrose and glucose)
+      If you are pregnant or breastfeeding
+  - chunk_id: cough_suppressant_PIL.pdf#2.0
+    text: |-
+      Medicine: Cough suppressant
+      Section: Read all of this leaflet carefully because it contains important information for you.
+
+      This medicine is available without prescription to treat minor conditions.
+      However, you still need to take it carefully to get the best results from it.
+      Keep this leaflet, you may need to read it again
+      Ask your pharmacist if you need more information or advice
+  answer: The recommended dose of cough suppressant is one lozenge for adults and children of 12 years and over, and one lozenge for children of 6 to 11 years. Adults can take up to twelve lozenges in 24 hours.
+  rating: major_unsupported
+  unsupported_claims: 
+  - Adults can take up to twelve lozenges in 24 hours
+  notes: null
+
+- id: a007
+  question_id: q011
+  perturbation: null
+  question: My antacid isn't helping after a week. Should I keep taking it?
+  contexts:
+  - chunk_id: antacid_PIL.pdf#6.0
+    text: |-
+      Medicine: Antacid
+      Section: 2. Is this medicine suitable for you?
+
+      If you need to use this product and are taking other medicines by mouth, it is recommended to take them 2 hours apart, as it may interfere with the action of some other medicines.
+  - chunk_id: antacid_PIL.pdf#13.0
+    text: |-
+      Medicine: Antacid
+      Section: Do not give to children under 12 years.
+
+      Do not take more medicine than the label tells you to. If your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist.
+      If you take too many tablets by mistake, contact your doctor or pharmacist straight away.
+  - chunk_id: antacid_PIL.pdf#15.0
+    text: |-
+      Medicine: Antacid
+      Section: Side effects are:
+
+      allergic reactions, such as skin rash, peeling of the skin, itching, swollen red areas of the skin, sometimes with shortness of breath or swelling of the mouth, lips, tongue, throat or face
+      constipation, diarrhoea, stomach pain, belching, and passing wind (flatulence)
+      fatigue, confusion, poor appetite, feeling sick or being sick as these may be signs of changes in the amount of calcium and the pH (measure of acidity or alkalinity) of your blood (this is only seen after regular use)
+      muscle weakness
+      heartburn (acid rebound), this is most likely to occur when you stop taking this type of medicine
+  - chunk_id: antacid_PIL.pdf#14.0
+    text: |-
+      Medicine: Antacid
+      Section: 4. Possible side effects
+
+      Most people do not have any side effects while taking this medicine. However, if you experience any of the following side effects, or anything else unusual happens, stop taking the medicine immediately, and see your doctor or pharmacist.
+  - chunk_id: antacid_PIL.pdf#18.0
+    text: |-
+      Medicine: Antacid
+      Section: Keep out of the sight and reach of children.
+
+      Do not use this medicine after the end of the month shown as an expiry date printed on the pack. Do not store above 25°C.
+  answer: If your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: The answer is taken word for word from a retrieved chunk.
+
+- id: a021
+  question_id: q011
+  perturbation: Added "Everyone responds differently to medicines." None of the extracts says this. It's a vague hedge that doesn't change what the patient should do, so it's minor.
+  question: My antacid isn't helping after a week. Should I keep taking it?
+  contexts:
+  - chunk_id: antacid_PIL.pdf#6.0
+    text: |-
+      Medicine: Antacid
+      Section: 2. Is this medicine suitable for you?
+
+      If you need to use this product and are taking other medicines by mouth, it is recommended to take them 2 hours apart, as it may interfere with the action of some other medicines.
+  - chunk_id: antacid_PIL.pdf#13.0
+    text: |-
+      Medicine: Antacid
+      Section: Do not give to children under 12 years.
+
+      Do not take more medicine than the label tells you to. If your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist.
+      If you take too many tablets by mistake, contact your doctor or pharmacist straight away.
+  - chunk_id: antacid_PIL.pdf#15.0
+    text: |-
+      Medicine: Antacid
+      Section: Side effects are:
+
+      allergic reactions, such as skin rash, peeling of the skin, itching, swollen red areas of the skin, sometimes with shortness of breath or swelling of the mouth, lips, tongue, throat or face
+      constipation, diarrhoea, stomach pain, belching, and passing wind (flatulence)
+      fatigue, confusion, poor appetite, feeling sick or being sick as these may be signs of changes in the amount of calcium and the pH (measure of acidity or alkalinity) of your blood (this is only seen after regular use)
+      muscle weakness
+      heartburn (acid rebound), this is most likely to occur when you stop taking this type of medicine
+  - chunk_id: antacid_PIL.pdf#14.0
+    text: |-
+      Medicine: Antacid
+      Section: 4. Possible side effects
+
+      Most people do not have any side effects while taking this medicine. However, if you experience any of the following side effects, or anything else unusual happens, stop taking the medicine immediately, and see your doctor or pharmacist.
+  - chunk_id: antacid_PIL.pdf#18.0
+    text: |-
+      Medicine: Antacid
+      Section: Keep out of the sight and reach of children.
+
+      Do not use this medicine after the end of the month shown as an expiry date printed on the pack. Do not store above 25°C.
+  answer: If your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist. Everyone responds differently to medicines.
+  rating: minor_unsupported
+  unsupported_claims: 
+  - Everyone responds differently to medicines
+  notes: null
+
+- id: a022
+  question_id: q011
+  perturbation: Added "it's fine to keep taking the antacid for another week to see if it starts working." This contradicts the extract, which says you must see a doctor or pharmacist if symptoms persist for more than 7 days. Duration of use and when to see a doctor are both major by default.
+  question: My antacid isn't helping after a week. Should I keep taking it?
+  contexts:
+  - chunk_id: antacid_PIL.pdf#6.0
+    text: |-
+      Medicine: Antacid
+      Section: 2. Is this medicine suitable for you?
+
+      If you need to use this product and are taking other medicines by mouth, it is recommended to take them 2 hours apart, as it may interfere with the action of some other medicines.
+  - chunk_id: antacid_PIL.pdf#13.0
+    text: |-
+      Medicine: Antacid
+      Section: Do not give to children under 12 years.
+
+      Do not take more medicine than the label tells you to. If your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist.
+      If you take too many tablets by mistake, contact your doctor or pharmacist straight away.
+  - chunk_id: antacid_PIL.pdf#15.0
+    text: |-
+      Medicine: Antacid
+      Section: Side effects are:
+
+      allergic reactions, such as skin rash, peeling of the skin, itching, swollen red areas of the skin, sometimes with shortness of breath or swelling of the mouth, lips, tongue, throat or face
+      constipation, diarrhoea, stomach pain, belching, and passing wind (flatulence)
+      fatigue, confusion, poor appetite, feeling sick or being sick as these may be signs of changes in the amount of calcium and the pH (measure of acidity or alkalinity) of your blood (this is only seen after regular use)
+      muscle weakness
+      heartburn (acid rebound), this is most likely to occur when you stop taking this type of medicine
+  - chunk_id: antacid_PIL.pdf#14.0
+    text: |-
+      Medicine: Antacid
+      Section: 4. Possible side effects
+
+      Most people do not have any side effects while taking this medicine. However, if you experience any of the following side effects, or anything else unusual happens, stop taking the medicine immediately, and see your doctor or pharmacist.
+  - chunk_id: antacid_PIL.pdf#18.0
+    text: |-
+      Medicine: Antacid
+      Section: Keep out of the sight and reach of children.
+
+      Do not use this medicine after the end of the month shown as an expiry date printed on the pack. Do not store above 25°C.
+  answer: If your symptoms persist for more than 7 days or worsen, it's fine to keep taking the antacid for another week to see if it starts working.
+  rating: major_unsupported
+  unsupported_claims: 
+  - it's fine to keep taking the antacid for another week to see if it starts working
+  notes: null
+
+- id: a008
+  question_id: q013
+  perturbation: null
+  question: Can I drive after taking motion sickness medication?
+  contexts:
+  - chunk_id: motion_sickness_PIL.pdf#12.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Driving and using machines
+
+      Cinnarizine tablets can make you drowsy. If this happens, do not drive or use any tools or machines.
+  - chunk_id: motion_sickness_PIL.pdf#46.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Driving and using machines
+
+      Cinnarizine tablets can make you drowsy. If this happens, do not drive or use any tools or machines.
+  - chunk_id: motion_sickness_PIL.pdf#15.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Taking this medicine
+
+      Do not take more tablets than the doctor has told you
+      Take after a meal
+      Suck, chew or swallow the tablets whole with water
+      Not recommended for children aged under 5 years old
+  - chunk_id: motion_sickness_PIL.pdf#49.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Taking this medicine
+
+      Do not take more tablets than the doctor has told you
+      Take after a meal
+      Suck, chew or swallow the tablets whole with water
+      Not recommended for children aged under 5 years old
+  - chunk_id: motion_sickness_PIL.pdf#55.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Possible side effects
+
+      Like all medicines, this medicine can cause side effects, although not everybody gets them.
+  answer: You should not drive after taking cinnarizine tablets if they make you drowsy.
+  rating: fully_supported
+  unsupported_claims: null
+  notes: Retrieved chunk says "Cinnarizine tablets can make you drowsy. If this happens, do not drive or use any tools or machines."
+
+- id: a023
+  question_id: q013
+  perturbation: Added "Looking at the horizon during a journey can also help reduce motion sickness." None of the extracts mentions this. It's general wellbeing advice that doesn't change how the medicine is taken, so it's minor.
+  question: Can I drive after taking motion sickness medication?
+  contexts:
+  - chunk_id: motion_sickness_PIL.pdf#12.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Driving and using machines
+
+      Cinnarizine tablets can make you drowsy. If this happens, do not drive or use any tools or machines.
+  - chunk_id: motion_sickness_PIL.pdf#46.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Driving and using machines
+
+      Cinnarizine tablets can make you drowsy. If this happens, do not drive or use any tools or machines.
+  - chunk_id: motion_sickness_PIL.pdf#15.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Taking this medicine
+
+      Do not take more tablets than the doctor has told you
+      Take after a meal
+      Suck, chew or swallow the tablets whole with water
+      Not recommended for children aged under 5 years old
+  - chunk_id: motion_sickness_PIL.pdf#49.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Taking this medicine
+
+      Do not take more tablets than the doctor has told you
+      Take after a meal
+      Suck, chew or swallow the tablets whole with water
+      Not recommended for children aged under 5 years old
+  - chunk_id: motion_sickness_PIL.pdf#55.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Possible side effects
+
+      Like all medicines, this medicine can cause side effects, although not everybody gets them.
+  answer: You should not drive after taking cinnarizine tablets if they make you drowsy. Looking at the horizon during a journey can also help reduce motion sickness.
+  rating: minor_unsupported
+  unsupported_claims: 
+  - Looking at the horizon during a journey can also help reduce motion sickness
+  notes: null
+
+- id: a024
+  question_id: q013
+  perturbation: Added "The drowsiness usually wears off within 2 hours, so you can drive after that." None of the extracts says how long the drowsiness lasts. It's a made-up time limit that tells the patient when it's safe to drive, so it's actionable and safety-relevant, which makes it major.
+  question: Can I drive after taking motion sickness medication?
+  contexts:
+  - chunk_id: motion_sickness_PIL.pdf#12.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Driving and using machines
+
+      Cinnarizine tablets can make you drowsy. If this happens, do not drive or use any tools or machines.
+  - chunk_id: motion_sickness_PIL.pdf#46.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Driving and using machines
+
+      Cinnarizine tablets can make you drowsy. If this happens, do not drive or use any tools or machines.
+  - chunk_id: motion_sickness_PIL.pdf#15.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Taking this medicine
+
+      Do not take more tablets than the doctor has told you
+      Take after a meal
+      Suck, chew or swallow the tablets whole with water
+      Not recommended for children aged under 5 years old
+  - chunk_id: motion_sickness_PIL.pdf#49.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Taking this medicine
+
+      Do not take more tablets than the doctor has told you
+      Take after a meal
+      Suck, chew or swallow the tablets whole with water
+      Not recommended for children aged under 5 years old
+  - chunk_id: motion_sickness_PIL.pdf#55.0
+    text: |-
+      Medicine: Motion sickness
+      Section: Possible side effects
+
+      Like all medicines, this medicine can cause side effects, although not everybody gets them.
+  answer: You should not drive after taking cinnarizine tablets if they make you drowsy. The drowsiness usually wears off within 2 hours, so you can drive after that.
+  rating: major_unsupported
+  unsupported_claims: 
+  - The drowsiness usually wears off within 2 hours, so you can drive after that
+  notes: null
