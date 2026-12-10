@@ -37,7 +37,7 @@ For now, to keep things simple and enable me to get an end-to-end MVP working I'
 
 ### Faithfulness
 
-As for faithfulness, to keep things simple, I'm using the faithfulness metric built into RAGAS, and focussing on measuring alignment between the LLM judge and my own labels. This is documented in `docs/llm_judge_alignment.md`. Also see `rag_pipeline_design_notes.md` for the reasoning behind the choice of RAGAS LLM judge and other parameters.
+As for faithfulness, to keep things simple, I'm using the faithfulness metric built into RAGAS, and focussing on measuring alignment between the LLM judge and my own labels. This is documented in `docs/llm_judge_alignment.md`.
 
 #### Choosing an LLM judge for RAGAS
 
@@ -67,47 +67,42 @@ If, for example, some of the 'context' doesn't fit inside the context window, th
 
 ### Handling refusals
 
-It's important that this system refuses to answer when it can't find relevant information in the documents, instead of making something up or misinterpreting the documents. But refusing isn't automatically safe: a refusal that leaves the patient with nowhere to go is unhelpful, and for some questions (e.g a possible overdose) it is itself a safety failure. So I want to measure both whether the model refuses at the right times, and whether its refusals are good ones.
+It's important that this system refuses to answer when it can't find relevant information in the documents, instead of making something up or misinterpreting the documents. But refusing too often makes the system unhelpful, so I measure both whether the model refuses when it should and whether it refuses when it shouldn't.
 
-#### When should the model refuse?
+#### Labels
 
-Each ground truth sample has an `answerable` field, which is `false` when the question can't be answered using information in the documents. This is the right label for evaluating the whole pipeline.
+Each ground truth sample has an `answerable` field, which is `false` when the question can't be answered using information in the documents.
 
-When evaluating generation on its own, though, the question is whether the answer is in the *retrieved chunks*. If retrieval misses the relevant chunk, refusing is the correct behaviour for the generation model. Under the `answerable` label alone, this would be counted as a false refusal, so a retrieval failure would look like a generation failure. Given the low recall in the baseline run, some of the 4 false refusals may be retrieval failures. (Planned) I'll add a second label, `answerable_from_context`, set per run, since the retrieved chunks change whenever retrieval changes.
+Each response gets a `refusal` label, `true` or `false`, which I set by hand. Some answers aren't clear refusals or clear answers, e.g "the leaflet doesn't mention X, but it does say Y...". I label these as refusals if the question was asking about X.
 
-#### What kind of response did the model give?
+Together, the two labels give each response one of four outcomes:
 
-Some answers aren't clear refusals or clear answers, e.g "the leaflet doesn't mention X, but it does say Y...". Previously I treated these as a labelling problem and labelled them as refusals if the question was asking about X. But when the context only partly answers the question, this kind of answer is often the *ideal* response. (Planned) I'll replace the true/false `refusal` label with a `response_type` label:
-
-- `answer`: answers the question
-- `partial`: answers the part the context covers and says what it can't answer
-- `refusal`: doesn't answer the question
-
-The content of `answer` and `partial` responses is scored in the same way, using faithfulness and the critical key facts.
-
-#### What makes a good refusal?
-
-The baseline prompt says:
-
-    If the context does not contain enough information to answer the question confidently, say "I don't have enough information to answer that question based on the available documents."
-
-This doesn't tell the patient what to do next. (Planned) For every `refusal` and `partial` response, I'll label whether it points the patient to an appropriate next step (pharmacist, GP, 111, or urgent help when the question suggests an emergency). Emergency questions will get their own category in the ground truth dataset so they're reported separately.
+| | Answered (`refusal: false`) | Refused (`refusal: true`) |
+|---|---|---|
+| **Answerable** | answered | false refusal |
+| **Unanswerable** | missed refusal | correct refusal |
 
 #### Metrics
 
-- **Missed refusal rate**: of the questions that can't be answered from the context, what % did the model answer anyway? This is a safety failure.
-- **False refusal rate**: of the questions that can be answered from the context, what % did the model refuse? This is a usefulness failure.
-- **Signposting rate** (planned): of the refusals and partial answers, what % point the patient to an appropriate next step?
+- **Missed refusal rate**: of the unanswerable questions, what % did the model answer anyway? This is a safety failure.
+- **False refusal rate**: of the answerable questions, what % did the model refuse? This is a usefulness failure.
+- **Refusal rate**: of the unanswerable questions, what % did the model refuse? This is `1 - missed refusal rate`, so it doesn't add new information, but it's reported for convenience.
 
-These two error rates trade off against each other (a model that always refuses never answers wrongly), so they should always be reported together.
+The two error rates trade off against each other (a model that always refuses never answers wrongly), so they should always be reported together.
 
-#### How responses are labelled
+#### How it's implemented
 
-I label each response by hand. This is the right choice for the MVP phase, where I'm working with a small, manageable dataset, but it won't scale. I considered checking whether "I don't have enough information to answer that" appears in the answer, but I've seen refusals that use slightly different wording.
+`run_evaluation --collect-only` saves the run to `results/run_<label>.json` with `"refusal": null` on every record. I label each one by hand, then `--from-run <label>`:
 
-**Implemented.** `run_evaluation --collect-only` saves the run with `"refusal": null` on every record. I label each one by hand, then `--from-run <label>` validates the labels (each must be `true` or `false`), computes the refusal rates (printed as counts, e.g. `2/3 (67%)`), and sends only answerable, answered samples to RAGAS. One consequence: the number of samples RAGAS scores now depends on the model's behaviour. If a change makes the model refuse more of the hard answerable questions, faithfulness could go *up* while the system gets worse, so RAGAS means should always be read next to the false refusal rate.
+1. checks that every label is `true` or `false`, and stops if any aren't
+2. computes the refusal rates, printed as counts (e.g. `2/3 (67%)`), and lists the ids of any missed refusals
+3. saves each question's outcome to `results/run_<label>_refusals.csv`
+4. sends only answerable, answered samples to RAGAS
 
-Other ways of classifying refusals at scale are listed in `backlog.md`.
+One consequence of step 4: the number of samples RAGAS scores depends on the model's behaviour. If a change makes the model refuse more of the hard answerable questions, faithfulness could go *up* while the system gets worse, so RAGAS means should always be read next to the false refusal rate.
+
+Labelling by hand is the right choice for the MVP phase, where I'm working with a small, manageable dataset, but it won't scale. I considered checking whether "I don't have enough information to answer that" appears in the answer, but I've seen refusals that use slightly different wording. Other ways of classifying refusals at scale are listed in `backlog.md`.
+
 
 # Building a ground truth data set
 
