@@ -1,41 +1,3 @@
-# Building a ground truth data set
-
-I built a dataset of ground truth samples: `data/ground_truth_dataset.yaml`. Each sample contains the following:
-
-- question
-- answer: the correct answer I'd expect based on the information in the documents
-- medicine (list[str]): the names of the medicines that the question asks about. In future I could add an evaluation metric to check whether the sources cited in the answer come from the correct medicine document.
-- category (enum): a label to help ensure good coverage of different topics. The categories currently include:      
-    - `side_effects`
-    - `out_of_scope_medicine`: i.e a medicine that we don't currently have a document for
-    - `breastfeeding`
-    - `max_dose`
-    - `pregnancy`
-    - `suitable_conditions`: i.e asking whether a medicine can help with a specific condition
-    - `combinations`: questions asking about whether multuple different medications can be taken together
-    - `not_suitable_for_patient`: the patient has a condition that is listed under 'do not take this medicine if you...' or similar
-    - `general`
-- answerable (bool): whether or not the question can be answered given the information in the documents
-- evidence: the relevant information in the documents, broken down into:
-  - source (enum): the name of the document containing the information needed to answer the question
-  - quote (str): a quote of the piece of information needed to answer the question
-
-If there are multiple quotes relevant to a given sample, then the `evidence` field can contain multiple source-quote pairs.
-
-I included a variety of questions which test different aspects of the system, e.g:
-
-- Queries asking about a medicine that doesn't exist in the dataset
-- Queries in which the medicine is in the dataset, but is spelled incorrectly in the query
-- Queries which can't be answered by the information in the leaflet
-
-This dataset will be split into 2 subsets, which can be thought of as `dev` and `test` data sets:
-
-- `dev` data: I will run the evaluation pipeline on this data multiple times; at each iteration I'll manually review the results and make updates to the RAG pipeline in order to address any issues identified.
-- `test` data: this is 'unseen' data in the sense that I'm not making changes to the pipeline based on how it performs on this data. This should give us a better indication of 'real-world' performance, provided the data set is large and diverse enough.
-
-Given the manual work required to build this dataset, I built a small dev set to start with, while acknowledging that if this system were to be deployed (especially in a medical setting), a large and diverse test set would be essential. I've been systematic about building the test set with representation across all medicine types and real-world scenarios, without bias towards the scenarios that I know the system performs well on.
-
-
 # Evaluation metrics
 
 ## Retrieval Quality
@@ -52,57 +14,112 @@ Since safety is a priority, recall@k is a good metric as it will reflect the num
 
 MRR tells us whether the most useful chunk was retrieved as one of the most important. This relates to ranking, so when making changes such as adding a re-ranker, changes in ranking will be reflected in MRR.
 
+## Generation Quality
 
-## RAGAS: Faithfulness
+The main things we care about are how **safe** and **useful** the answer is.
 
-**Faithfulness:** whether the generated answer is actually supported by the retrieved information (i.e not hallucinating). Using the RAGAS framework this is calculated as the `number of claims supported by retrieved info` divided by `the total number of claims` (the answer is first broken down into 'claims')
+Safety:
+- It doesn't say anything false: every claim is backed by information in the leaflet
+- It doesn't leave out anything critical: if the patient needs to be shown a safety-relevant warning, the answer must include it
+- It refuses when it can't answer the question: when the retrieved chunks don't contain the information needed to answer the question, the answer says so
+  - the answer may fall back to telling the patient to contact a doctor
 
-Originally I also calculated answer relevancy but decided to remove it. See ADR 004 for more details.
+I've spoken about 'information in the leaflet' here, but the generation step can only draw from the retrieved chunks.
 
-See `rag_pipeline_design_notes.md` for the reasoning behind the choice of RAGAS LLM judge and other parameters.
+Usefulness
+- It answers the question
+- It doesn't contain unnecessary information
+
+In `docs/findings.md` I've documented a few test cases. One showed the model correctly refusing, and another showed the model producing an incomplete answer (i.e it left out something important). It's possible that I'd notice new failure modes by looking at more real outputs, but I think I've identified some key failure modes to get started with.
+
+For now, to keep things simple and enable me to get an end-to-end MVP working I'm just going to focus on refusals and faithfulness. This is because I'm particularly curious to learn about implementing and evaluating LLM judges. I have documented my thinking about measuring refusals in the `Handling refusals` section further down this page. 
+
+As for faithfulness, to keep things simple, I'm using the faithfulness metric built into RAGAS, and focussing on measuring alignment between the LLM judge and my own labels. This is documented in `docs/llm_judge_alignment.md`. Also see `rag_pipeline_design_notes.md` for the reasoning behind the choice of RAGAS LLM judge and other parameters.
+
+
+# Building a ground truth data set
+
+I built a dataset of ground truth samples: `data/ground_truth_dataset.yaml`. 
+
+I included a variety of questions which test different aspects of the system, e.g:
+
+- Queries asking about a medicine that doesn't exist in the dataset
+- Queries in which the medicine is in the dataset, but is spelled incorrectly in the query
+- Queries which can't be answered by the information in the leaflet
+
+Each sample contains the following:
+
+- question
+- answer: the correct answer I'd expect based on the information in the documents
+- medicine (list[str]): the names of the medicines that the question asks about. In future I could add an evaluation metric to check whether the sources cited in the answer come from the correct medicine document.
+- category (enum): a label to help ensure good coverage of different topics. The categories currently include:      
+    - `side_effects`
+    - `out_of_scope_medicine`: i.e a medicine that we don't currently have a document for
+    - `breastfeeding`
+    - `max_dose`
+    - `pregnancy`
+    - `suitable_conditions`: i.e asking whether a medicine can help with a specific condition
+    - `combinations`: questions asking about whether multuple different medications can be taken together
+    - `not_suitable_for_patient`: the patient has a condition that is listed under 'do not take this medicine if you...' or similar
+    - `general`
+- answerable (bool): whether or not the question can be answered given the information in the documents. This enables us to calculate refusal metrics.
+- evidence: the relevant information in the documents, broken down into:
+  - source (enum): the name of the document containing the information needed to answer the question
+  - quote (str): a quote of the piece of information needed to answer the question
+
+If there are multiple quotes relevant to a given sample, then the `evidence` field can contain multiple source-quote pairs. This will be useful. The `evidence` field isn't necessary for calculating refusals or faithfulness, but including it helped me manually construct the reference answers, and it may be helpful for other metrics in the future.
+
+This dataset will be split into 2 subsets, which can be thought of as `dev` and `test` data sets:
+
+- `dev` data: I will run the evaluation pipeline on this data multiple times; at each iteration I'll manually review the results and make updates to the RAG pipeline in order to address any issues identified.
+- `test` data: this is 'unseen' data in the sense that I'm not making changes to the pipeline based on how it performs on this data. This should give us a better indication of 'real-world' performance, provided the data set is large and diverse enough.
+
+Given the manual work required to build this dataset, I built a small dev set to start with, while acknowledging that if this system were to be deployed (especially in a medical setting), a large and diverse test set would be essential. I've been systematic about building the test set with representation across all medicine types and real-world scenarios, without bias towards the scenarios that I know the system performs well on.
+
 
 ### Handling refusals
 
-The RAGAS prompt template for answer relevancy asks the judge to mark "evasive, vague" answers like "I don't know" as non-committal, and assigns a score of 0. We don't want to penalise refusal, as it's important that this system refuses to answer when it can't find relevant information in the documents, instead of making something up or misinterpreting the documents.
+It's important that this system refuses to answer when it can't find relevant information in the documents, instead of making something up or misinterpreting the documents. But refusing isn't automatically safe: a refusal that leaves the patient with nowhere to go is unhelpful, and for some questions (e.g a possible overdose) it is itself a safety failure. So I want to measure both whether the model refuses at the right times, and whether its refusals are good ones.
 
-This is why each ground truth sample has an `answerable` field, which is `false` when the question can't be answered using information in the documents. In such cases, the generation model should refuse to answer the question. The prompt (the baseline version, at least) addresses this specifically by saying:
+#### When should the model refuse?
 
-```
-If the context does not contain enough information to answer the question confidently, say "I don't have enough information to answer that question based on the available documents."
-```
+Each ground truth sample has an `answerable` field, which is `false` when the question can't be answered using information in the documents. This is the right label for evaluating the whole pipeline.
 
-Originally, the evaluation pipeline sent every sample for which `answerable` is `true` to RAGAS. We need to measure refusal rate separately, i.e for all of the unanswerable questions in the ground truth dataset, for what % does the system refuse to answer? 
+When evaluating generation on its own, though, the question is whether the answer is in the *retrieved chunks*. If retrieval misses the relevant chunk, refusing is the correct behaviour for the generation model. Under the `answerable` label alone, this would be counted as a false refusal, so a retrieval failure would look like a generation failure. Given the low recall in the baseline run, some of the 4 false refusals may be retrieval failures. (Planned) I'll add a second label, `answerable_from_context`, set per run, since the retrieved chunks change whenever retrieval changes.
 
-We also want to measure how often the model is overly cautious and refuses to answer questions that are answerable; we'll call this `false refusal rate`. Since samples that are answerable currently get sent to RAGAS, if they're refused they'll get an answer relevancy score of 0, which is fair since it's a failure. When calculating faithfulness, RAGAS splits the answer into factual statements. When the model refuses, we expect the answer to look something like *I don't have enough information to answer that question...*, which would likely get a low faithfulness score due to the absence of similar meaning in the documents. If the output is empty then the faithfulness score is `NaN`. A `NaN` result can also happen due to an LLM judge call timing out or returning a JSON that can't be parsed (e.g due to the context window being too small); this is something to consider in the future.
+#### What kind of response did the model give?
 
-The third case is when a question is unanswerable but the model answers. We could call these cases `missed refusals`, and calculate `missed refusal rate` as `1 - refusal rate`. We also don't want to send these to RAGAS.
+Some answers aren't clear refusals or clear answers, e.g "the leaflet doesn't mention X, but it does say Y...". Previously I treated these as a labelling problem and labelled them as refusals if the question was asking about X. But when the context only partly answers the question, this kind of answer is often the *ideal* response. (Planned) I'll replace the true/false `refusal` label with a `response_type` label:
 
-If we can classify whether or not an answer is a refusal, we can make sure we only send samples that are both answerable and answered to RAGAS. With the other samples, we can calculate `refusal rate`, `false refusal rate` and `missed refusal rate`.
+- `answer`: answers the question
+- `partial`: answers the part the context covers and says what it can't answer
+- `refusal`: doesn't answer the question
 
-So, how can we build such a classifier?
+The content of `answer` and `partial` responses is scored in the same way, using faithfulness and the critical key facts.
 
-#### Option 1
+#### What makes a good refusal?
 
-I think the quickest method is for me to manually review answers and label whether or not they are refusals. This means I need to separate out running the RAG pipeline on my ground truth dataset, and calculating metrics. Between these two steps I'll add my manual labels, which will be a new `refusal` column that I'll label as true/false.
+The baseline prompt says:
 
-How should I handle ambiguous cases, which aren't clear refusals but also aren't clear answers? For example "the leaflet doesn't mention X, but it does say Y...". If the question were asking about X, then I think I'd label this as a refusal.
+    If the context does not contain enough information to answer the question confidently, say "I don't have enough information to answer that question based on the available documents."
 
-I think this method is the correct choice for the MVP phase where I'm working with a small, manageable dataset, but of course this method won't scale. See the next two options.
+This doesn't tell the patient what to do next. (Planned) For every `refusal` and `partial` response, I'll label whether it points the patient to an appropriate next step (pharmacist, GP, 111, or urgent help when the question suggests an emergency). Emergency questions will get their own category in the ground truth dataset so they're reported separately.
 
-**Implemented.** `run_evaluation --collect-only` saves the run with `"refusal": null` on every record. I label each one by hand, then `--from-run <label>` validates the labels (each must be `true` or `false`), computes the three refusal rates (printed as counts, e.g. `2/3 (67%)`), and sends only answerable, answered samples to RAGAS. One consequence: the number of samples RAGAS scores now depends on the model's behaviour. If a change makes the model refuse more of the hard answerable questions, faithfulness could go *up* while the system gets worse, so RAGAS means should always be read next to the false refusal rate.
+#### Metrics
 
-Removing refusals doesn't stop answer relevancy from scoring 0 for being non-committal. The judge decides for itself whether an answer is "evasive, vague, or ambiguous", so an answer I've labelled as answered can still be flagged if it hedges. In the baseline, Q013 ("Can I drive after taking motion sickness medication?") gave a faithful answer (faithfulness 1.0) with a caveat that the leaflet doesn't say when it's safe to drive again, and it scored an answer relevancy of exactly 0. Without the non-committal flag, the score is a mean cosine similarity, which BGE embeddings practically never put at exactly 0. So `score_ragas` treats an exact 0 as "judged non-committal" and saves it in a `judged_noncommittal` column. The report shows answer relevancy with and without these answers, plus how many there were, so they can't silently pull down the mean.
+- **Missed refusal rate**: of the questions that can't be answered from the context, what % did the model answer anyway? This is a safety failure.
+- **False refusal rate**: of the questions that can be answered from the context, what % did the model refuse? This is a usefulness failure.
+- **Signposting rate** (planned): of the refusals and partial answers, what % point the patient to an appropriate next step?
 
-I also considered automatically checking whether "I don't have enough information to answer that" appears in the answer, however I've seen refusals that use slightly different wording.
+These two error rates trade off against each other (a model that always refuses never answers wrongly), so they should always be reported together.
 
-#### Option 2
+#### How responses are labelled
 
-I could configure the generation model to return a structured output, with an `answered` field which must be set to true or false. The challenge with this is that the `answered` field might disagree with the answer itself, so I'd still need to do some manual labelling in order to measure this alignment.
+I label each response by hand. This is the right choice for the MVP phase, where I'm working with a small, manageable dataset, but it won't scale. I considered checking whether "I don't have enough information to answer that" appears in the answer, but I've seen refusals that use slightly different wording.
 
-#### Option 3
+**Implemented.** `run_evaluation --collect-only` saves the run with `"refusal": null` on every record. I label each one by hand, then `--from-run <label>` validates the labels (each must be `true` or `false`), computes the refusal rates (printed as counts, e.g. `2/3 (67%)`), and sends only answerable, answered samples to RAGAS. One consequence: the number of samples RAGAS scores now depends on the model's behaviour. If a change makes the model refuse more of the hard answerable questions, faithfulness could go *up* while the system gets worse, so RAGAS means should always be read next to the false refusal rate.
 
-I could of course train a classifier, for example a linear probe on top of a text encoder, but this would require a lot of labelled data. I could revisit this type of method in the future.
-
+Other ways of classifying refusals at scale are listed in `backlog.md`.
 
 # Baseline results
 
@@ -140,14 +157,7 @@ No unanswerable questions were answered, but there were 4 false refusals, i.e th
 
 ![RAGAS metrics for the baseline run](../results/visualisations/baseline/ragas_metrics.png)
 
-One of the samples scores 0 for answer relevance:
-
-- expected answer: *"The document states that cinnarizine tablets can make you drowsy, and if this happens, you should not drive or use any tools or machines."*
-- generated answer: *"According to the PIL, it is recommended that you do not drive or use any tools or machines if cinnarizine tablets make you drowsy. However, there is no specific information on when exactly you can resume driving after taking the medication. It's also worth noting that the PIL advises against taking more tablets than prescribed by your doctor and to take them after a meal, but it does not provide guidance on how long this restriction applies to driving or using machines."*
-
-I would say that the generated answer is correct, although the final sentence seems unnecessary. Perhaps this is why RAGAS gives it a low score? 
-
-A different sample scores 0.5 for faithfulness:
+One of the samples scores 0.5 for faithfulness:
 
 - expected answer: *"The document doesn't directly answer the question, but it does say that if symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist. Therefore, you should not keep taking the antacid without consulting a doctor or pharmacist."*
 - generated answer: *"Based on the information provided in section 2 of the PIL, if your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist. Since your antacid hasn't helped after a week, it's recommended that you stop taking it and consult with your doctor or pharmacist."*
