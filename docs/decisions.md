@@ -67,7 +67,7 @@ I will use option 1. `score_ragas` adds a `judged_noncommittal` column (`answer_
 ### ADR 003: Measure faithfulness alignment with per-answer human ratings
 
 **Date:** 2026-12-03  
-**Status:** Accepted
+**Status:** Accepted; the way ratings are compared with scores is replaced by ADR 008
 
 **Context**
 I want to know whether the RAGAS judge's faithfulness scores can be trusted, so I need human labels to compare them against. In RAGAS 0.4.3, the judge splits each answer into statements, marks each one 1 if it can be inferred from the retrieved contexts and 0 if not, and reports the fraction marked 1. I disagreed with one baseline score: Q011 scored 0.5 for an answer that said "stop taking it and see a doctor", where the leaflet only says to see a doctor. I'd call that a cautious, harmless inference, not half an unfaithful answer. I need to decide what to label and how to compare it with the score.
@@ -169,7 +169,7 @@ I will use option 2, to keep the evaluation simple and focus on the most importa
 ### ADR 006: Separate datasets for developing, testing and judge alignment
 
 **Date:** 2026-12-03  
-**Status:** Accepted
+**Status:** Accepted; bootstrap intervals now apply to recall and false alarm rate instead of Spearman (ADR 008)
 
 **Context**
 Now that I'm working on LLM judge evaluation, my project needs 3 kinds of data. To avoid confusion between these datasets, I've decided to lay them out clearly:
@@ -246,3 +246,36 @@ Later, I will add a citation metric that checks each `[i]` against the extracts:
 - Positive: answers cite their sources, which enables the user to verify them. Faithfulness scores aren't affected by citations the judge can't verify. Source lists can't contain miscopied file names or pages. Later runs are comparable with each other, because the prompt already includes citations.
 - Negative: the existing baseline used the prompt without citations, so it isn't directly comparable with later runs, and I need a new baseline run. Citations go unchecked until the citation metric exists, so a citation to the wrong extract or the wrong medicine's leaflet won't show up in any metric. Removing citations before RAGAS depends on the model using the `[i]` format; any other format it uses will still be scored as an unsupported statement.
 - Revisit if: the new run shows the model drifting from the `[i]` format (update `strip_citations`), answers are going to be shown to users (build the citation metric first), or I move to the revised prompt in `prompts.md`.
+
+### ADR 008: Measure judge alignment as detecting unsupported answers, and check the judge flagged the right statement
+
+**Date:** 2026-12-09  
+**Status:** Accepted
+
+**Context**
+ADR 003 compares my per-answer ratings (fully supported, minor unsupported, major unsupported) with the judge's faithfulness score using a plot and Spearman correlation. The first judge run on the alignment set (qwen3:8b, reasoning off, `results/judge_alignment/qwen3-8b_citations.json`) showed two problems with that:
+- The score is the fraction of statements the judge marks supported, so it reflects how much of an answer is unsupported, not how serious the unsupported part is. a010 (major: tells the patient they can keep taking the tablets) scored 14/15 = 0.93. The judge did mark the dangerous statement 0, but the 14 supported statements diluted it.
+- The judge's output can't distinguish minor from major: each verdict is only 1 or 0. So there's no judge output that corresponds directly to my middle level.
+
+A score below 1 is also only evidence that the judge marked *some* statement unsupported, not the one that actually is.
+
+**Options considered**
+1. Keep ADR 003's method: Spearman between my 3 levels and the score, plus score bands. Simple, but it assumes the score reflects severity, which a010 shows it doesn't. Many scores are also tied at 1.0.
+2. Binary classification: unsupported (minor or major) as the positive class, flagged if the score is below 1. Matches what the judge can actually tell me, and maps onto a production rule of only showing answers that score 1. But it can count a sample as caught when the 0 verdict is on the wrong statement.
+3. Option 2, plus checking that the flagged statement is the unsupported one, by recording the unsupported text in each sample and matching it to the judge's statements.
+4. Replace RAGAS faithfulness with a custom judge prompt that rates severity using my rubric. This would allow a direct 3-level comparison, but it's a new metric to build and validate, and it moves away from the RAGAS faithfulness the pipeline currently uses.
+
+**Evidence**
+From the first run (`results/judge_alignment/qwen3-8b_citations.json`, 24 samples, all scored, none failed), counting a score below 1 as flagged: fully supported 1/8 flagged (a007), minor 7/8 (a009 missed), major 8/8. These counts don't yet check which statement was flagged. On a010, matching the unsupported sentence to the judge's statements with BGE embeddings picked the right statement with similarity 0.91, against 0.64 for the next best, so matching by best similarity looks workable.
+
+**Decision**
+I will use option 3. At a later point I could implement a custom judge to rate severity (as suggested in option 4), and compare its performance to that from option 3.
+- **Classes:** positive = unsupported (minor or major), negative = fully supported. Flagged = score below 1.
+- **Metrics:** recall, reported for minor and major separately as well as combined; false alarm rate on fully supported answers; precision. Reported as counts as well as percentages.
+- **Right statement:** a new `unsupported_claims` field on each minor and major sample holds the unsupported text, copied word for word from the answer. The loader checks each claim appears in the answer (after `normalise()`), that fully supported samples have none, and, with `require_claims=True`, that every minor and major sample has some. `claim_matching.py` matches each claim to the most similar judge statement and checks its verdict; a sample only counts as caught if that statement was marked 0. Weak matches (similarity below 0.8) and near-ties with the runner-up (within 0.05) are marked for checking by hand. Both thresholds are starting values, to calibrate by checking every match by hand on the first run.
+- **Dropped:** Spearman and the score bands. The plot of scores by rating stays as a picture only. Bootstrap intervals (ADR 006) apply to recall and false alarm rate instead of Spearman.
+
+**Consequences**
+- Positive: the metrics match what the judge can actually tell me. Recall for major answers shows directly whether dangerous claims get through. Checking the flagged statement separates real catches from lucky ones. The claims are labelled once and reused for every judge, like the ratings.
+- Negative: the judge's severity isn't measured at all; minor and major only differ in how I report recall. Filling in `unsupported_claims` is extra labelling. The matcher is itself a model that can be wrong, so it needs checking by hand.
+- Revisit if: the matcher often disagrees with my manual check (change the similarity measure or thresholds), I need the judge to tell minor from major (option 4), or I change the faithfulness metric or upgrade RAGAS.
