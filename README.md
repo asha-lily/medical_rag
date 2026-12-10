@@ -43,13 +43,10 @@ medical_rag/
 | Why this project exists and how the leaflets were chosen | [`docs/project_intro.md`](docs/project_intro.md) |
 | How each pipeline component was designed | [`docs/rag_pipeline_design_notes.md`](docs/rag_pipeline_design_notes.md) |
 | How the system is evaluated, and the latest results | [`docs/evaluation.md`](docs/evaluation.md) |
-| What I've learned from testing and evaluation | [`docs/findings.md`](docs/findings.md) |
 | Why a decision was made, and what it replaced | [`docs/decisions.md`](docs/decisions.md) (decision records) |
 | Whether the LLM judge can be trusted | [`docs/llm_judge_alignment.md`](docs/llm_judge_alignment.md) (working notes) and [`docs/faithfulness_rubric.md`](docs/faithfulness_rubric.md) (labelling guidelines) |
 | How the API is served and monitored | [`docs/deployment.md`](docs/deployment.md) |
 | What's planned next | [`docs/backlog.md`](docs/backlog.md) |
-
-**Where to start:** [`docs/evaluation.md`](docs/evaluation.md), then [`docs/findings.md`](docs/findings.md).
 
 # About this project
 
