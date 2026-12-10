@@ -26,10 +26,7 @@ medical_rag/
 ├── data/
 │   ├── ground_truth_dataset.yaml     # Hand-labelled questions, evidence quotes and reference answers
 │   └── PILs/                         # Leaflet PDFs (not committed; see docs/project_intro.md)
-├── docs/
-│   ├── project_intro.md              # Motivation, how the leaflets were chosen, and licensing
-│   ├── rag_pipeline_design_notes.md  # Design decisions for each pipeline component
-│   └── evaluation.md                 # Evaluation approach, choice of metrics and detailed results
+├── docs/                             # See "Documentation" below
 ├── notebooks/                        # Exploration behind the design decisions
 │   ├── parsing_and_chunking_exploration.ipynb
 │   ├── embeddings_exploration.ipynb
@@ -39,7 +36,20 @@ medical_rag/
     └── visualisations/baseline/
 ```
 
-**Where to start:** `docs/evaluation.md` explains how the system is evaluated and what the baseline showed.
+# Documentation
+
+| If you want to know… | Read |
+|---|---|
+| Why this project exists and how the leaflets were chosen | [`docs/project_intro.md`](docs/project_intro.md) |
+| How each pipeline component was designed | [`docs/rag_pipeline_design_notes.md`](docs/rag_pipeline_design_notes.md) |
+| How the system is evaluated, and the latest results | [`docs/evaluation.md`](docs/evaluation.md) |
+| What I've learned from testing and evaluation | [`docs/findings.md`](docs/findings.md) |
+| Why a decision was made, and what it replaced | [`docs/decisions.md`](docs/decisions.md) (decision records) |
+| Whether the LLM judge can be trusted | [`docs/llm_judge_alignment.md`](docs/llm_judge_alignment.md) (working notes) and [`docs/faithfulness_rubric.md`](docs/faithfulness_rubric.md) (labelling guidelines) |
+| How the API is served and monitored | [`docs/deployment.md`](docs/deployment.md) |
+| What's planned next | [`docs/backlog.md`](docs/backlog.md) |
+
+**Where to start:** [`docs/evaluation.md`](docs/evaluation.md), then [`docs/findings.md`](docs/findings.md).
 
 # About this project
 
@@ -136,7 +146,7 @@ The question-answering service can also run as a FastAPI app inside a Docker con
 
 I built a ground truth data set of 13 samples (question-answer pairs). This is just for initial testing; I'd want a much larger, diverse dataset split into training & test subsets to evaluate the system before it goes anywhere near production. For more details, see `docs/evaluation.md`.
 
-I built an evaluation pipeline (see `rag_pipeline/run_evaluation.py`) to calculate retrieval metrics and RAGAS metrics and ran it on my ground truth dataset to get a set of baseline results.
+I built an evaluation pipeline (see `rag_pipeline/run_evaluation.py`) to calculate retrieval metrics, refusals and RAGAS faithfulness and ran it on my ground truth dataset to get a set of baseline results.
 
 ## Results visualisation
 
@@ -145,8 +155,6 @@ The following visualisations were produced in `notebooks/results_visualisation.i
 Note that for such a small dataset, these results don't tell us much about system performance. Instead of drawing conclusions, the purpose of this evaluation is to understand how we could interpret the results in the future and make changes to the system accordingly.
 
 ### Retrieval performance
-
-![Retrieval metrics table for the baseline run](results/visualisations/baseline/retrieval_metrics_table.png)
 
 ![Recall@k graph for the baseline run](results/visualisations/baseline/recall_at_k_graph.png)
 
@@ -158,24 +166,12 @@ MRR at k=5 is ~0.5 for the current 13 samples. For 2 samples, there are no relev
 
 ![Refusal outcomes for the baseline run](results/visualisations/baseline/refusals_confusion_matrix.png)
 
-No unanswerable questions were answered, but there were 4 false refusals, i.e the system refused to answer even though the question was labelled as answerable. This shows that the generation model is being overly cautious, which should be addressed to make the system more helpful. The fact that there were no missed refusals is desirable behaviour. 
+2 unanswerable questions were answered, and there was 1 false refusal, i.e the system refused to answer even though the question was labelled as answerable. For the missed refusals, I need to investigate what the model output, and whether the answer is potentially dangerous.
 
 ### RAGAS results
 
 ![RAGAS metrics for the baseline run](results/visualisations/baseline/ragas_metrics.png)
 
-One of the samples scores 0 for answer relevance:
+One sample scored 0 and another scored 0.5 for faithfulness. I need to look at the generated answers and each statement's score in order to understand why.
 
-- expected answer: *"The document states that cinnarizine tablets can make you drowsy, and if this happens, you should not drive or use any tools or machines."*
-- generated answer: *"According to the PIL, it is recommended that you do not drive or use any tools or machines if cinnarizine tablets make you drowsy. However, there is no specific information on when exactly you can resume driving after taking the medication. It's also worth noting that the PIL advises against taking more tablets than prescribed by your doctor and to take them after a meal, but it does not provide guidance on how long this restriction applies to driving or using machines."*
-
-I would say that the generated answer is correct, although the final sentence seems unnecessary. Perhaps this is why RAGAS gives it a low score? 
-
-A different sample scores 0.5 for faithfulness:
-
-- expected answer: *"The document doesn't directly answer the question, but it does say that if symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist. Therefore, you should not keep taking the antacid without consulting a doctor or pharmacist."*
-- generated answer: *"Based on the information provided in section 2 of the PIL, if your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist. Since your antacid hasn't helped after a week, it's recommended that you stop taking it and consult with your doctor or pharmacist."*
-
-I think the main difference between the ground truth label and generated answer is that the generated answer says "it's recommended that you stop taking it", which the document doesn't say explicitly, but I think that it's implied from. I'm not sure that this difference warrants a score of only 0.5.
-
-If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs.
+If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs. I'm exploring judge alignment in `llm_judge_alignment.md`.

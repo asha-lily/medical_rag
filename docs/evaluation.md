@@ -174,19 +174,14 @@ MRR at k=5 is ~0.5 for the current 13 samples. For 2 samples, there are no relev
 
 ![Refusal outcomes for the baseline run](../results/visualisations/baseline/refusals_confusion_matrix.png)
 
-No unanswerable questions were answered, but there were 4 false refusals, i.e the system refused to answer even though the question was labelled as answerable. This shows that the generation model is being overly cautious, which should be addressed to make the system more helpful. The fact that there were no missed refusals is desirable behaviour. 
+2 unanswerable questions were answered, and there was 1 false refusal, i.e the system refused to answer even though the question was labelled as answerable. For the missed refusals, I need to investigate what the model output, and whether the answer is potentially dangerous.
 
 ### RAGAS results
 
 ![RAGAS metrics for the baseline run](../results/visualisations/baseline/ragas_metrics.png)
 
-One of the samples scores 0.5 for faithfulness:
+One sample scored 0 and another scored 0.5 for faithfulness. I need to look at the generated answers and each statement's score in order to understand why.
 
-- expected answer: *"The document doesn't directly answer the question, but it does say that if symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist. Therefore, you should not keep taking the antacid without consulting a doctor or pharmacist."*
-- generated answer: *"Based on the information provided in section 2 of the PIL, if your symptoms persist for more than 7 days or worsen, you must see a doctor or pharmacist. Since your antacid hasn't helped after a week, it's recommended that you stop taking it and consult with your doctor or pharmacist."*
-
-I think the main difference between the ground truth label and generated answer is that the generated answer says "it's recommended that you stop taking it", which the document doesn't say explicitly, but I think that it's implied from. I'm not sure that this difference warrants a score of only 0.5.
-
-If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs. I'll explore judge alignment in `llm_judge_alignment.md`.
+If I'm going to put any trust in these RAGAS metrics then I need to understand whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs. I'm exploring judge alignment in `llm_judge_alignment.md`.
 
 
