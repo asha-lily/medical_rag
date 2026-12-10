@@ -146,13 +146,13 @@ Given the manual work required to build this dataset, I built a small dev set to
 
 # Baseline results
 
-Now that I have a dev set of 13 samples, I'll run my evaluation pipeline to calculate retrieval metrics (`run_retrieval_evaluation.py`) and RAGAS evaluation (`ragas_evaluation.py`) to get a set of baseline results. When I make changes to the system, I'll run evaluation again and compare the results to the baseline.
+Now that I have a dev set of 13 samples, I'll run my evaluation pipeline to calculate retrieval metrics and RAGAS evaluation (`ragas_evaluation.py`) to get a set of baseline results. When I make changes to the system, I'll run evaluation again and compare the results to the baseline.
 
 The results from this run are saved in:
 
 - `results/run_baseline_retrieval.csv`: recall@k and reciprocal rank metrics
 - `results/run_baseline_refusals.csv`: whether each sample was answered / a correct refusal or false refusal
-- `results/run_baseline_ragas.csv`: faithfulness & answer relevancy metrics
+- `results/run_baseline_ragas.csv`: faithfulness metrics
 
 ## Results visualisation
 
