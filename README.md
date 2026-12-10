@@ -9,31 +9,30 @@ This project builds a RAG pipeline for UK medicine leaflets.
 # Repository structure
 
 ```
-medical_rag/
+rag_cc/
 ├── rag_pipeline/                     # Source code for the pipeline and its evaluation
 │   ├── config.py                     # All settings: chunking, embedding, retrieval, generation and judge
 │   ├── parse_documents.py            # PDF → sections, using Docling's layout-aware parsing
 │   ├── chunking.py                   # Sections → chunks, with medicine name and section heading added
 │   ├── vector_store.py               # Build a Chroma vector store
 │   ├── retrieval.py                  # Embeds a query and returns the top-k chunks
-│   ├── generation.py                 # Prompt and LLM chain that answers from the retrieved chunks
+│   ├── generation.py                 # Prompt and LLM chain that answers from the retrieved chunks, with citations
 │   ├── run_indexing.py               # Entry point: parse, chunk, embed and store the leaflets
 │   ├── run_rag.py                    # Entry point: answer a single question
 │   ├── ground_truth_data_set.py      # Loads and validates the ground truth set
 │   ├── retrieval_metrics.py          # Recall@k and MRR, matched on evidence quotes
-│   ├── ragas_evaluation.py           # RAGAS faithfulness and answer relevancy, using a local judge
-│   └── run_evaluation.py             # Entry point: run the pipeline on the ground truth set and score it
+│   ├── refusal_metrics.py            # Refusal outcomes and rates, from hand-labelled refusals
+│   ├── ragas_evaluation.py           # RAGAS faithfulness, using a local judge
+│   ├── run_evaluation.py             # Entry point: run the pipeline on the ground truth set and score it
+│   ├── api/                          # FastAPI service (see docs/deployment.md)
+│   └── judge_alignment/              # Building, labelling and scoring the judge alignment set
 ├── data/
 │   ├── ground_truth_dataset.yaml     # Hand-labelled questions, evidence quotes and reference answers
-│   └── PILs/                         # Leaflet PDFs (not committed; see docs/project_intro.md)
+│   └── judge_alignment_dataset.yaml  # Answers rated fully / minor / major unsupported, for judge alignment
 ├── docs/                             # See "Documentation" below
 ├── notebooks/                        # Exploration behind the design decisions
-│   ├── parsing_and_chunking_exploration.ipynb
-│   ├── embeddings_exploration.ipynb
-│   ├── vector_store_exploration.ipynb
-│   └── results_visualisation.ipynb   
-└── results/                          # Per-question results and charts for each evaluation run
-    └── visualisations/baseline/
+├── tests/                            # pytest unit tests
+└── Dockerfile                        # Container for the API
 ```
 
 # Documentation
