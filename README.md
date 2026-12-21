@@ -67,13 +67,19 @@ I'm setting out with the following plan:
 
 - [x] Build a simple RAG pipeline that can answer questions by retrieving relevant information from patient information leaflets.
 - [x] Evaluate this pipeline on basic metrics, including using RAGAS with an LLM judge to evaluate faithfulness and answer relevancy.
-- [ ] Add tests, prompt & experiment tracking
 - [x] Build a FastAPI service to run question-answering, containerise with Docker and monitor with Langfuse.
 - [x] Measure alignment between the RAGAS LLM judge and human labels. 
+- [ ] Add tests, prompt & experiment tracking
+
+## Potential future work
+
+`backlog.md` documents a more detailed breakdown of potential improvements to the current system. The main ones are:
+
 - [ ] Compare different LLM judges.
 - [ ] Iteratively make improvements to the system based on the evaluation results.
 
-## Potential future work
+Longer-term ideas include:
+
 - [ ] Build a second retriever with access to a vector store of medical guideline documents. 
     - Where PILs address the question of 'how to take a medicine safely', guidelines address 'what's the right treatment or care'
     - Providers of guidelines include [sign](https://www.sign.ac.uk/guidelines/pharmacological-management-of-migraine/) & the [WHO](https://www.who.int/publications/who-guidelines)
