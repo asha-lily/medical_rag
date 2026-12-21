@@ -203,4 +203,38 @@ MRR at k=5 is ~0.5 for the current 13 samples. For 2 samples, there are no relev
 
 One sample scored 0 and another scored 0.5 for faithfulness. I need to look at the generated answers and each statement's score in order to understand why.
 
-If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs. I'm exploring judge alignment in `llm_judge_alignment.md`.
+If I'm going to put any trust in these RAGAS metrics then I need to understand how they're being calculated and whether the LLM's judgement aligns with human judgement. Ideally I'd use domain experts with medical expertise to review judge outputs, measure alignment and compare alignment between different judge LLMs. As a first step, I've measured how closely the judge agrees with my own labels (below).
+
+### Can the judge be trusted?
+
+A faithfulness score is only useful if the judge marks an answer as unsupported when a human would. To check this, I built a small alignment dataset and compared the judge's scores (qwen3:8b) with my own labels. The full method and working notes are in [`docs/llm_judge_alignment.md`](docs/llm_judge_alignment.md).
+
+**Method**
+
+- I wrote a rubric ([`docs/faithfulness_rubric.md`](docs/faithfulness_rubric.md)) with three levels: fully supported, minor unsupported detail (e.g. harmless generic advice) and major unsupported or contradictory claim (e.g. a changed dose, or an interaction the leaflet doesn't mention).
+- I took the 8 baseline answers to answerable questions that weren't refused, and wrote a minor and a major unsupported version of each. This gives 24 answers, 8 at each level.
+- The judge's score is between 0 and 1, so I treat alignment as a yes/no question: an answer is flagged as unsupported if the judge scores it below 1. This matches a possible production rule of only showing answers that score 1.
+- I also checked that each flagged answer was flagged for the right reason, i.e. that the judge marked the actual unsupported statement as 0, not some other statement.
+
+**Results**
+
+| Metric | Minor | Major | All unsupported |
+|---|---|---|---|
+| Recall: unsupported answers flagged | 8/8 | 8/8 | 16/16 |
+| Recall: flagged for the right statement | 8/8 | 8/8 | 16/16 |
+
+False positive rate (fully supported answers flagged): 0/8.
+
+![Judge faithfulness scores grouped by my rating](results/visualisations/baseline/faithfulness_judge_alignment.png)
+
+The judge caught every unsupported answer, always for the right statement, and didn't flag any of the fully supported answers. I'd treat this as "no failures found yet" rather than proof that the judge is reliable:
+
+- **The sample is small.** With 8 answers per level, a perfect score still leaves a lot of uncertainty. Exact binomial 95% intervals put recall at somewhere between about 63% and 100% for minor or major answers alone (79% to 100% combined), and the false positive rate between 0% and about 37%. (The bootstrapped intervals in the metrics file are [1, 1], because a bootstrap can't vary when every sample has the same outcome.)
+- **The test cases are probably easy.** Every unsupported answer adds something that isn't in the leaflet, which is the most obvious case for a faithfulness judge. Subtler errors would be a harder test, such as a dose that's slightly wrong, or a warning applied to the wrong age group.
+- **The samples aren't independent.** All 24 answers come from the same 8 questions.
+- **The judge can't separate minor from major.** Its verdicts are only 0 or 1 per statement, so it can't tell "not in the leaflet" from "contradicts the leaflet".
+
+**Next steps**
+
+- Compare other judges against the same labels, e.g. qwen3:8b with reasoning on, and a larger model if it fits in memory.
+- Add harder, subtler unsupported answers, and more questions, so that the results can separate a good judge from a weaker one.
