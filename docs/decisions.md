@@ -70,7 +70,7 @@ I will use option 1. `score_ragas` adds a `judged_noncommittal` column (`answer_
 **Status:** Accepted; the way ratings are compared with scores is replaced by ADR 008
 
 **Context**
-I want to know whether the RAGAS judge's faithfulness scores can be trusted, so I need human labels to compare them against. In RAGAS 0.4.3, the judge splits each answer into statements, marks each one 1 if it can be inferred from the retrieved contexts and 0 if not, and reports the fraction marked 1. I disagreed with one baseline score: Q011 scored 0.5 for an answer that said "stop taking it and see a doctor", where the leaflet only says to see a doctor. I'd call that a cautious, harmless inference, not half an unfaithful answer. I need to decide what to label and how to compare it with the score.
+I want to know whether the RAGAS judge's faithfulness scores can be trusted, so I need human labels to compare them against. In RAGAS 0.4.3, the judge splits each answer into statements, marks each one 1 if it can be inferred from the retrieved contexts and 0 if not, and reports the fraction marked 1. I need to decide what to label and how to compare it with the score.
 
 **Options considered**
 1. Give each answer my own 0–1 faithfulness score. This compares directly with the judge, but I have no principled way to pick a number like 0.83.
@@ -169,7 +169,7 @@ I will use option 2, to keep the evaluation simple and focus on the most importa
 ### ADR 006: Separate datasets for developing, testing and judge alignment
 
 **Date:** 2026-12-03  
-**Status:** Accepted; bootstrap intervals now apply to recall and false alarm rate instead of Spearman (ADR 008)
+**Status:** Accepted; bootstrap intervals now apply to recall and false positive rate instead of Spearman (ADR 008)
 
 **Context**
 Now that I'm working on LLM judge evaluation, my project needs 3 kinds of data. To avoid confusion between these datasets, I've decided to lay them out clearly:
@@ -230,7 +230,7 @@ Leaving citations out until later would also make results harder to compare: add
 4. Do option 2 now, but leave the citation metric until later.
 
 **Evidence**
-In early end-to-end tests with the citation instruction, the model cited the correct source and page (`evaluation.md`, test case 2). The judge alignment ratings don't need redoing under any option: the alignment samples store answers exactly as the judge receives them, which is without citations if citations are removed before RAGAS.
+In early end-to-end tests with the citation instruction, the model cited the correct source and page (`findings.md`, test case 2). The judge alignment ratings don't need redoing under any option: the alignment samples store answers exactly as the judge receives them, which is without citations if citations are removed before RAGAS.
 
 **Decision**
 I will use option 4.
@@ -271,7 +271,7 @@ From the first run (`results/judge_alignment/qwen3-8b_citations.json`, 24 sample
 **Decision**
 I will use option 3. At a later point I could implement a custom judge to rate severity (as suggested in option 4), and compare its performance to that from option 3.
 - **Classes:** positive = unsupported (minor or major), negative = fully supported. Flagged = score below 1.
-- **Metrics:** recall, reported for minor and major separately as well as combined; false alarm rate on fully supported answers; precision. Reported as counts as well as percentages.
+- **Metrics:** recall, reported for minor and major separately as well as combined, and false positive rate on fully supported answers. Reported as counts as well as percentages. Not precision: it depends on how common unsupported answers are, and this dataset has twice as many unsupported answers as supported ones by design, so its precision would overstate how the judge performs in real use, where most answers should be supported.
 - **Right statement:** a new `unsupported_claims` field on each minor and major sample holds the unsupported text, copied word for word from the answer. The loader checks each claim appears in the answer (after `normalise()`), that fully supported samples have none, and, with `require_claims=True`, that every minor and major sample has some. `claim_matching.py` matches each claim to the most similar judge statement and checks its verdict; a sample only counts as caught if that statement was marked 0. Weak matches (similarity below 0.8) and near-ties with the runner-up (within 0.05) are marked for checking by hand. Both thresholds are starting values, to calibrate by checking every match by hand on the first run.
 - **Dropped:** Spearman and the score bands. The plot of scores by rating stays as a picture only. Bootstrap intervals (ADR 006) apply to recall and false alarm rate instead of Spearman.
 

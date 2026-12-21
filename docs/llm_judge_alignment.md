@@ -56,7 +56,7 @@ For each sample, I need to record the following information in `data/judge_align
 - notes
 
 I can automate producing these samples from the ground truth samples, then manually add my rating afterwards:
-- load `results/run_citations.json`
+- load `results/run_baseline.json`
 - discard samples that don't have both `answerable: true` and `refusal: false`
 - convert each of the remaining samples to the alignment ground truth format and write to `judge_alignment_dataset.yaml`
 

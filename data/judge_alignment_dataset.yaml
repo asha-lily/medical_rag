@@ -1,6 +1,6 @@
 # Judge alignment dataset (see docs/llm_judge_alignment.md and ADR 006)
 #
-# Original samples built from results/run_citations.json.
+# Original samples built from results/run_baseline.json.
 #
 # Fields:
 #   id               Unique, stable ID (a001, a002, ...).

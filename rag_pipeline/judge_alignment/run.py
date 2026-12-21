@@ -34,19 +34,21 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, model_validator
 from ragas.metrics import Faithfulness
 
-from rag_pipeline.config import RAGASConfig, ReasoningSetting
+from rag_pipeline.config import (
+    ALIGNMENT_RESULTS_DIR,
+    RAGASConfig,
+    ReasoningSetting,
+    judge_file_name,
+)
 from rag_pipeline.judge_alignment.dataset import (
     DEFAULT_ALIGNMENT_SET_PATH,
     AlignmentSample,
     load_alignment_set,
 )
 from rag_pipeline.ragas_evaluation import make_ragas_llm, require_ollama_model
-from rag_pipeline.run_evaluation import RESULTS_DIR, judge_file_name
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 log = logging.getLogger(__name__)
-
-ALIGNMENT_RESULTS_DIR = RESULTS_DIR / "judge_alignment"
 
 # Status indicates whether the judge produced a score for a sample:
 #   ok             the judge produced statements and verdicts, so there is a score
@@ -254,7 +256,7 @@ def run_faithfulness_judge(
     results/judge_alignment/<judge>_<label>.json and also returned.
 
     This only collects the judge's scores and reasoning. Comparing them with
-    the human ratings is step 4 in docs/llm_judge_alignment.md.
+    the human ratings is performed in measure_alignment.py.
 
     Raises FileExistsError before any scoring if that file already exists, and
     ValueError if the dataset is invalid or has unrated samples.

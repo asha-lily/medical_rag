@@ -1,15 +1,18 @@
 """Load and validate the judge alignment dataset (data/judge_alignment_dataset.yaml)."""
 
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+from rag_pipeline.retrieval_metrics import normalise
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_ALIGNMENT_SET_PATH = _PROJECT_ROOT / "data" / "judge_alignment_dataset.yaml"
 
 Rating = Literal["fully_supported", "minor_unsupported", "major_unsupported"]
+RATINGS: tuple[Rating, ...] = get_args(Rating)
 NonEmptyStr = Annotated[str, Field(min_length=1)]
 
 
@@ -34,7 +37,29 @@ class AlignmentSample(BaseModel):
     answer: NonEmptyStr
     perturbation: str | None = None
     rating: Rating | None = None
+    # The unsupported text in the answer, copied word for word, however it got
+    # there (added by a perturbation, or written by the generator). Used to
+    # check that the judge marked the right statement unsupported. Leave it
+    # null for fully_supported answers.
+    unsupported_claims: list[NonEmptyStr] | None = Field(default=None, min_length=1)
     notes: str | None = None
+
+    @model_validator(mode="after")
+    def _check_unsupported_claims(self) -> "AlignmentSample":
+        if not self.unsupported_claims:
+            return self
+        if self.rating == "fully_supported":
+            raise ValueError("a fully_supported answer can't have unsupported_claims")
+        # Compared after normalise(), so differences in case, whitespace and
+        # punctuation variants (e.g. curly quotes) don't matter.
+        answer = normalise(self.answer)
+        missing = [c for c in self.unsupported_claims if normalise(c) not in answer]
+        if missing:
+            raise ValueError(
+                "unsupported_claims must be copied from the answer; not found: "
+                + "; ".join(repr(c) for c in missing)
+            )
+        return self
 
 
 # The order fields are written to the YAML file in.
@@ -46,6 +71,7 @@ FIELD_ORDER = (
     "contexts",
     "answer",
     "rating",
+    "unsupported_claims",
     "notes",
 )
 
@@ -100,14 +126,18 @@ def _format_validation_error(label: str, error: ValidationError) -> list[str]:
 
 
 def load_alignment_set(
-    path: Path = DEFAULT_ALIGNMENT_SET_PATH, require_ratings: bool = False
+    path: Path = DEFAULT_ALIGNMENT_SET_PATH,
+    require_ratings: bool = False,
+    require_claims: bool = False,
 ) -> list[AlignmentSample]:
     """Load the samples, raising one error that lists every problem found.
 
     Pydantic checks each entry on its own; the checks that need the whole
     dataset (duplicate ids, unrated samples) are done here. Set
     require_ratings=True when measuring alignment (step 4), so unrated samples
-    are caught rather than silently dropped.
+    are caught rather than silently dropped. Set require_claims=True when
+    checking which statements the judge flagged, so every minor or major
+    sample must have unsupported_claims.
     """
     with open(path) as f:
         entries = yaml.safe_load(f) or []
@@ -117,6 +147,13 @@ def load_alignment_set(
 
     if require_ratings:
         errors += [f"{s.id}: not rated yet" for s in samples if s.rating is None]
+    if require_claims:
+        errors += [
+            f"{s.id}: rated {s.rating} but has no unsupported_claims"
+            for s in samples
+            if s.rating in ("minor_unsupported", "major_unsupported")
+            and not s.unsupported_claims
+        ]
 
     if errors:
         raise ValueError(f"Invalid alignment set {path}:\n  " + "\n  ".join(errors))
