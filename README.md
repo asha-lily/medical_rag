@@ -119,6 +119,38 @@ Once you've built the vector store of document chunks, you can generate an answe
 
 `uv run python -m rag_pipeline.run_rag "<question>"`
 
+## Running the evaluation
+
+Evaluation runs the pipeline on every question in the ground truth set, then scores retrieval, refusals and RAGAS faithfulness. The ground truth set (`data/ground_truth_dataset.yaml`) isn't included in the repo.
+
+1. Collect a run. This answers every question and saves the retrieved chunks and answers to `results/run_<label>.json`:
+
+       uv run python -m rag_pipeline.run_evaluation \
+         --label <label> --collect-only
+
+2. Label refusals by hand. In the run file, set each record's `refusal` to `true` if the model declined to answer and `false` if it answered. Scoring won't run until every record is labelled.
+
+3. Score the run. This calculates recall@k, MRR and refusal outcomes, then sends the answered questions to the RAGAS judge (`qwen3:8b`) for faithfulness. Results are saved as CSVs in `results/`:
+
+       uv run python -m rag_pipeline.run_evaluation --from-run <label>
+
+   Add `--skip-ragas` to calculate only the retrieval and refusal metrics, which is much faster.
+
+## Measuring judge alignment
+
+These commands check how closely the RAGAS judge's faithfulness scores match my own labels in `data/judge_alignment_dataset.yaml`. See `docs/llm_judge_alignment.md` for the method.
+
+1. Score the alignment dataset with the judge. The judge's scores and reasoning are saved to `results/judge_alignment/<judge>_<label>.json`:
+
+       uv run python -m rag_pipeline.judge_alignment.run --label <label>
+
+   `--model` and `--reasoning` override the judge settings in `RAGASConfig`, for comparing judges.
+
+2. Measure alignment. This compares the judge's scores with the human labels and writes the metrics, a list of disagreements and a chart to `results/judge_alignment/`:
+
+       uv run python -m rag_pipeline.judge_alignment.measure_alignment \
+         --run <judge>_<label>
+
 ## Running the API with Docker (optional)
 
 The question-answering service can also run as a FastAPI app inside a Docker container. Indexing still runs locally.
